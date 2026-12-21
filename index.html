@@ -481,6 +481,7 @@
             currentHintId: null,
             screenSeq: 0,
             sentIds: {},              // hintId -> true
+            cursorId: null,           // dernier indice sélectionné/envoyé : le « prochain » mis en avant est celui qui le suit dans la trame
             log: []                   // {text, at} plus récent d'abord
           };
         }
@@ -527,6 +528,7 @@
               totalMs: TOTAL_MS,
               runId: ch.runId || 0,
               sentIds: ch.sentIds || {},
+              cursorId: ch.cursorId != null ? ch.cursorId : null,
               updatedAt: Date.now()
             };
             var p = firebaseSetFn(firebaseRefs[channel], payload);
@@ -562,6 +564,7 @@
           ch.accumulated = typeof data.accumulated === "number" ? data.accumulated : 0;
           if (typeof data.runId === "number") ch.runId = data.runId;
           if (data.sentIds && typeof data.sentIds === "object") ch.sentIds = data.sentIds;
+          if (data.cursorId !== undefined) ch.cursorId = data.cursorId;
           ch.screenSeq = remoteSeq;
           // Si le compteur repart en arrière (régie rechargée) ou réutilise la même
           // valeur pour un nouvel indice, recaler announcedSeq pour que l'annonce
@@ -650,11 +653,33 @@
         function sortedHints() {
           return hints.slice().sort(function (a, b) { return a.minute - b.minute || a.id - b.id; });
         }
+        /* Prochain indice à mettre en avant : celui qui SUIT, dans l'ordre de
+           la trame, le dernier indice sélectionné/envoyé (curseur du canal).
+           Avant, on prenait le premier indice non envoyé de la liste : dès que
+           le game master envoyait un indice qui n'était pas le premier restant,
+           la mise en avant revenait en arrière au lieu d'avancer d'un cran.
+           Sans curseur (début de partie), on retombe sur le premier non envoyé ;
+           si tout ce qui suit le curseur est déjà envoyé, on reprend aussi le
+           premier non envoyé restant. */
         function nextHint(ch, el) {
-          var unsent = sortedHints().filter(function (h) { return !ch.sentIds[h.id]; });
-          if (!unsent.length) return null;
-          var first = unsent[0];
-          return { hint: first, due: first.minute * 60000 <= el };
+          var list = sortedHints();
+          var pick = null;
+          if (ch.cursorId != null) {
+            var start = -1;
+            for (var i = 0; i < list.length; i++) if (list[i].id === ch.cursorId) { start = i; break; }
+            if (start >= 0) {
+              for (var j = start; j < list.length; j++) {
+                if (!ch.sentIds[list[j].id]) { pick = list[j]; break; }
+              }
+            }
+          }
+          if (!pick) {
+            for (var k = 0; k < list.length; k++) {
+              if (!ch.sentIds[list[k].id]) { pick = list[k]; break; }
+            }
+          }
+          if (!pick) return null;
+          return { hint: pick, due: pick.minute * 60000 <= el };
         }
         function esc(s) {
           return String(s).replace(/[&<>"']/g, function (c) {
@@ -926,6 +951,7 @@
           ch.currentText = "";
           ch.currentHintId = null;
           ch.sentIds = {};
+          ch.cursorId = null;
           ch.log = [];
           ch.screenSeq += 1;
           publishChannel(channel);
@@ -943,7 +969,7 @@
           ch.currentText = text;
           ch.currentHintId = hintId != null ? hintId : null;
           ch.screenSeq += 1;
-          if (hintId != null) ch.sentIds[hintId] = true;
+          if (hintId != null) { ch.sentIds[hintId] = true; ch.cursorId = hintId; }
           ch.log.unshift({ text: text, at: Date.now() });
           if (ch.log.length > 60) ch.log.pop();
           publishChannel(channel);
@@ -954,6 +980,16 @@
           if (!h) return;
           pushToScreen(channel, h.text, h.id);
           renderAll();
+          scrollToNextRow();
+        }
+        /* Amène en tête de la liste l'indice suivant mis en avant, pour que le
+           game master le voie prêt à être envoyé juste après sa sélection. */
+        function scrollToNextRow() {
+          var row = trameList.querySelector("[data-next-row]");
+          if (!row || !row.scrollIntoView) return;
+          var smooth = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+          try { row.scrollIntoView({ block: "nearest", behavior: smooth ? "smooth" : "auto" }); }
+          catch (e) { row.scrollIntoView(); }
         }
 
         /* ================= Alertes régie (pré-alerte + repère) ================= */
@@ -1108,7 +1144,7 @@
             var sent = !!ch.sentIds[h.id];
             var isNext = up && up.hint.id === h.id;
             var border = isNext ? (up.due ? "#ef4444" : col) : "#3a3222";
-            html += '<li class="trame-item" style="border-color:' + border + ";opacity:" + (sent && !isNext ? "0.62" : "1") + '">';
+            html += '<li class="trame-item"' + (isNext ? ' data-next-row="1"' : "") + ' style="border-color:' + border + ";opacity:" + (sent && !isNext ? "0.62" : "1") + '">';
             if (editingId === h.id) {
               html += '<form class="edit-form" data-edit-form="' + h.id + '">'
                 + '<div class="row2"><input type="number" min="0" max="60" class="w-min" data-edit-minute value="' + h.minute + '" aria-label="Minute du repère" />'
@@ -1140,9 +1176,11 @@
             b.addEventListener("click", function () {
               var id = parseInt(b.getAttribute("data-sent"), 10);
               var c = channels[active];
-              if (c.sentIds[id]) delete c.sentIds[id]; else c.sentIds[id] = true;
+              if (c.sentIds[id]) delete c.sentIds[id];
+              else { c.sentIds[id] = true; c.cursorId = id; }
               publishChannel(active);
               renderAll();
+              scrollToNextRow();
             });
           });
           Array.prototype.forEach.call(trameList.querySelectorAll("[data-edit]"), function (b) {
