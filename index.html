@@ -124,6 +124,13 @@
         border: 1px solid var(--accent); background: transparent; color: var(--accent);
         border-radius: 999px; padding: 7px 14px; font-size: .88rem; font-weight: 700; min-height: 38px;
       }
+      .test-fx-row {
+        width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+        border-top: 1px dashed var(--border); padding-top: 10px;
+      }
+      .test-fx-label { font-size: .85rem; font-weight: 700; color: var(--dim); }
+      .btn-stop-test { border-color: var(--zone-red); color: var(--zone-red); }
+      .test-fx-status { font-size: .85rem; font-weight: 700; color: var(--zone-red); }
 
       /* ---------- Console du canal actif ---------- */
       .console-box {
@@ -467,7 +474,15 @@
           </span>
           <button type="button" class="switch" id="sound-switch" role="switch" aria-checked="true" aria-label="Activer ou couper le son des écrans joueurs"><span class="knob"></span></button>
           <button type="button" class="btn-test-sound" id="btn-test-sound-regie">▶ Tester le son</button>
-          <p class="sound-help">Mise en place le matin : ouvre l'écran joueurs sur la tablette et touche-le une fois pour armer le son. L'écran reste ensuite allumé tout seul (anti-veille) et le son reste armé toute la journée, sans plus y toucher : à chaque nouvel indice, le son de gare choisi par Jo retentit fort, une seule fois ; les indices ne sont plus lus à voix haute. Le toucher n'est à refaire que si la page a été fermée ou rechargée ; tant que le son n'est pas armé, l'écran joueurs affiche « Touchez l'écran une fois pour activer le son ». Côté régie uniquement, un bip prévient 1 minute avant chaque indice, puis à l'heure exacte de l'indice — l'écran joueurs, lui, reste totalement silencieux à ces moments-là. En plus, quand il ne reste que 10 minutes, puis 5 minutes, l'écran joueurs passe en alerte : cadre rouge qui pulse, bandeau « Plus que 10 minutes » (puis 5), temps restant en très grand et en rouge, et un son d'alerte tendu joué une fois à chaque seuil — uniquement dans la salle. Quand le chrono arrive au bout des 60 minutes, l'écran joueurs affiche en très grand « Échec de la mission — vous êtes recalés », jusqu'à la remise à zéro ou au départ d'une nouvelle partie.</p>
+          <div class="test-fx-row" role="group" aria-label="Tests des alertes de fin de partie sur l'écran joueurs du canal actif">
+            <span class="test-fx-label">Tests fin de partie (canal choisi ci-dessous) :</span>
+            <button type="button" class="btn-test-sound" id="btn-test-warn10">Tester le warning 10 minutes</button>
+            <button type="button" class="btn-test-sound" id="btn-test-warn5">Tester le warning 5 minutes</button>
+            <button type="button" class="btn-test-sound" id="btn-test-fail">Tester l'échec</button>
+            <button type="button" class="btn-test-sound btn-stop-test" id="btn-stop-test" hidden>Arrêter le test</button>
+            <span class="test-fx-status" id="test-fx-status" role="status" hidden></span>
+          </div>
+          <p class="sound-help">Mise en place le matin : ouvre l'écran joueurs sur la tablette et touche-le une fois pour armer le son. L'écran reste ensuite allumé tout seul (anti-veille) et le son reste armé toute la journée, sans plus y toucher : à chaque nouvel indice, le son de gare choisi par Jo retentit fort, une seule fois ; les indices ne sont plus lus à voix haute. Le toucher n'est à refaire que si la page a été fermée ou rechargée ; tant que le son n'est pas armé, l'écran joueurs affiche « Touchez l'écran une fois pour activer le son ». Côté régie uniquement, un bip prévient 1 minute avant chaque indice, puis à l'heure exacte de l'indice — l'écran joueurs, lui, reste totalement silencieux à ces moments-là. En plus, quand il ne reste que 10 minutes, puis 5 minutes, l'écran joueurs passe en alerte : cadre rouge qui pulse, bandeau « Plus que 10 minutes » (puis 5), temps restant en très grand et en rouge, et une alarme forte à deux tons, bien audible dans toute la salle, jouée une fois à chaque seuil — uniquement dans la salle. Quand le chrono arrive au bout des 60 minutes, l'écran joueurs affiche en très grand « Échec de la mission — vous êtes recalés » et une voix grave d'annonce de gare prononce la phrase à voix haute, jusqu'à la remise à zéro ou au départ d'une nouvelle partie. Les boutons de test ci-dessus déclenchent à tout moment le warning 10 minutes, le warning 5 minutes ou l'échec (image + son + voix) sur l'écran joueurs du canal choisi, sans lancer de partie : les warnings de test s'arrêtent tout seuls après quelques secondes ; l'échec de test reste affiché jusqu'au bouton « Arrêter le test » ou à la remise à zéro du chrono.</p>
         </section>
 
         <section class="console-box" id="console-box" aria-label="Console du canal actif">
@@ -551,6 +566,9 @@
       </div>
     </div>
 
+    <!-- Voix enregistrée de l'échec de mission, jouée sur l'écran joueurs à 60:00 -->
+    <audio id="voix-echec" src="voix-echec.mp3" preload="auto" hidden></audio>
+
     <script>
       (function () {
         "use strict";
@@ -610,6 +628,7 @@
             screenSeq: 0,
             sentIds: {},              // hintId -> true
             cursorId: null,           // dernier indice sélectionné/envoyé : le « prochain » mis en avant est celui qui le suit dans la trame
+            testFx: null,             // test régie des alertes de fin : {kind: "warn10"|"warn5"|"fail", id, until} ou null
             log: []                   // {text, at} plus récent d'abord
           };
         }
@@ -657,6 +676,7 @@
               runId: ch.runId || 0,
               sentIds: ch.sentIds || {},
               cursorId: ch.cursorId != null ? ch.cursorId : null,
+              testFx: ch.testFx || null,
               updatedAt: Date.now()
             };
             var p = firebaseSetFn(firebaseRefs[channel], payload);
@@ -693,6 +713,7 @@
           if (typeof data.runId === "number") ch.runId = data.runId;
           if (data.sentIds && typeof data.sentIds === "object") ch.sentIds = data.sentIds;
           if (data.cursorId !== undefined) ch.cursorId = data.cursorId;
+          if (data.testFx !== undefined) ch.testFx = data.testFx;
           ch.screenSeq = remoteSeq;
           // Si le compteur repart en arrière (régie rechargée) ou réutilise la même
           // valeur pour un nouvel indice, recaler announcedSeq pour que l'annonce
@@ -824,7 +845,8 @@
         var ICON_FLAG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>';
         var ICON_MAX = '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
 
-        /* ================= Son : jingle de gare seul, jamais de voix ================= */
+        /* ================= Son : jingle de gare pour les indices (jamais de voix),
+           + voix enregistrée pour le seul échec de mission à 60:00 ================= */
         var audioCtx = null;
         /* Le vrai son de gare choisi par Jo : fichier audio placé à côté de
            la page, préchargé dès le démarrage, débloqué au premier toucher
@@ -853,8 +875,47 @@
             else done();
           } catch (e) { /* le repli synthétisé prendra le relais */ }
         }
+        /* ===== Voix enregistrée « Échec de la mission. Vous êtes recalés. » =====
+           Enregistrement vocal (voix grave d'annonce de gare) joué sur l'écran
+           joueurs quand le chrono tombe à zéro, en plus du panneau d'échec.
+           Même déblocage que le jingle : lecture muette au premier toucher,
+           puis la voix peut partir toute seule à 60:00, sans aucun toucher. */
+        var voixAudio = $("voix-echec");
+        var voixFailed = false, voixUnlocked = false, pendingFailVoice = false;
+        if (voixAudio) {
+          voixAudio.volume = 1;
+          voixAudio.addEventListener("error", function () { voixFailed = true; });
+          try { voixAudio.load(); } catch (e) { /* préchargement best-effort */ }
+        } else { voixFailed = true; }
+        function unlockVoixAudio() {
+          if (!voixAudio || voixFailed || voixUnlocked) return;
+          try {
+            voixAudio.muted = true;
+            var p = voixAudio.play();
+            var done = function () {
+              try { voixAudio.pause(); voixAudio.currentTime = 0; } catch (e) {}
+              voixAudio.muted = false;
+              voixUnlocked = true;
+            };
+            if (p && p.then) p.then(done).catch(function () { voixAudio.muted = false; });
+            else done();
+          } catch (e) { /* pas de voix : le panneau d'échec reste affiché */ }
+        }
+        function playFailVoice() {
+          primeAudio();
+          if (!voixAudio || voixFailed || !voixUnlocked) return false;
+          try {
+            voixAudio.muted = false;
+            voixAudio.volume = 1;
+            try { voixAudio.currentTime = 0; } catch (e) { /* pas encore chargé : partira du début */ }
+            var p = voixAudio.play();
+            if (p && p.catch) p.catch(function () { pendingFailVoice = true; });
+            return true;
+          } catch (e) { return false; }
+        }
         function primeAudio() {
           unlockStationAudio();
+          unlockVoixAudio();
           try {
             var Ctor = window.AudioContext || window.webkitAudioContext;
             if (!Ctor) return;
@@ -1055,15 +1116,23 @@
 
         /* ===== Son « warning » de fin de partie (écran joueurs seulement) =====
            Demandé par Jo pour mettre la pression aux joueurs : quand il ne
-           reste que 10 minutes, puis 5 minutes, un son d'alerte tendu retentit
-           une fois dans la salle. Rien à voir avec le jingle de gare des
-           indices : ici, un accord grave et dissonant (la 110 Hz + la♯
-           116,54 Hz, dont le battement tend l'oreille, doublé d'une
-           sous-fondamentale à 55 Hz), filtré bas comme un grondement de
-           tunnel, en trois impulsions d'environ 0,6 s espacées de 0,85 s
-           (durée totale ≈ 2,4 s), synthétisé en WebAudio — aucun fichier.
-           Il ne dépend QUE du temps restant : jamais aux heures des indices,
-           jamais côté régie. */
+           reste que 10 minutes, puis 5 minutes, une alarme retentit une fois
+           dans la salle. Il ne dépend QUE du temps restant : jamais aux heures
+           des indices, jamais côté régie.
+           Pourquoi l'ancienne version ne s'entendait pas chez Jo : elle
+           n'était qu'un grondement très grave (55–117 Hz) filtré à 520 Hz —
+           fréquences qu'un haut-parleur de tablette ne restitue presque pas,
+           donc quasi silence dans la salle. L'alarme est maintenant une
+           sirène à deux tons alternés (1420 Hz ↔ 970 Hz, timbre carré doublé
+           d'une harmonique), fréquences que la tablette reproduit fort et
+           clair, par-dessus le grondement grave conservé en dessous pour le
+           corps. Niveau 1 (10 min) : 4 tons ; niveau 2 (5 min) : 8 tons plus
+           rapprochés, plus insistants. Synthétisé en WebAudio — aucun fichier.
+           Retourne true seulement si le son est réellement programmé :
+           l'appelant ne marque le seuil comme « joué » que dans ce cas, et
+           réessaie à chaque passage de boucle sinon (avant, le seuil était
+           consommé même quand le contexte audio était suspendu à cet
+           instant précis — d'où des seuils passés en silence, pour toujours). */
         function warningBlast(t0, dur, dest) {
           var parts = [
             { freq: 110, type: "sawtooth", vol: 0.5 },
@@ -1084,19 +1153,51 @@
             osc.start(t0); osc.stop(t0 + dur + 0.05);
           });
         }
-        function playWarningSound() {
+        function alarmTone(freq, t0, dur, dest) {
+          var osc = audioCtx.createOscillator();
+          var harm = audioCtx.createOscillator();
+          var harmGain = audioCtx.createGain();
+          var gain = audioCtx.createGain();
+          osc.type = "square";
+          osc.frequency.value = freq;
+          harm.type = "triangle";
+          harm.frequency.value = freq * 2;
+          harmGain.gain.value = 0.35;
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.exponentialRampToValueAtTime(0.32, t0 + 0.015);
+          gain.gain.setValueAtTime(0.32, t0 + Math.max(0.02, dur - 0.05));
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          osc.connect(gain);
+          harm.connect(harmGain); harmGain.connect(gain);
+          gain.connect(dest);
+          osc.start(t0); osc.stop(t0 + dur + 0.05);
+          harm.start(t0); harm.stop(t0 + dur + 0.05);
+        }
+        function playWarningSound(level) {
           primeAudio();
           if (!audioCtx || audioCtx.state !== "running") return false;
           try {
+            var t0 = audioCtx.currentTime + 0.03;
+            // Sirène deux tons, directe vers la sortie : le son principal.
             var master = audioCtx.createGain();
-            master.gain.value = 0.9;
+            master.gain.value = 0.95;
+            master.connect(audioCtx.destination);
+            var tones = level === 2 ? 8 : 4;
+            var gap = level === 2 ? 0.34 : 0.44;
+            var toneDur = level === 2 ? 0.30 : 0.38;
+            for (var i = 0; i < tones; i++) {
+              alarmTone(i % 2 === 0 ? 1420 : 970, t0 + i * gap, toneDur, master);
+            }
+            // Grondement grave en dessous, filtré bas comme avant.
             var lp = audioCtx.createBiquadFilter();
             lp.type = "lowpass";
             lp.frequency.value = 520;
             lp.Q.value = 1.2;
-            master.connect(lp); lp.connect(audioCtx.destination);
-            var t0 = audioCtx.currentTime + 0.03;
-            for (var i = 0; i < 3; i++) warningBlast(t0 + i * 0.85, 0.62, master);
+            var rumble = audioCtx.createGain();
+            rumble.gain.value = 0.8;
+            rumble.connect(lp); lp.connect(audioCtx.destination);
+            var total = tones * gap;
+            for (var j = 0; j < 3; j++) warningBlast(t0 + j * (total / 3), Math.max(0.2, total / 3 - 0.12), rumble);
             return true;
           } catch (e) { return false; }
         }
@@ -1144,6 +1245,7 @@
           ch.currentHintId = null;
           ch.sentIds = {};
           ch.cursorId = null;
+          ch.testFx = null;
           ch.log = [];
           ch.screenSeq += 1;
           publishChannel(channel);
@@ -1507,6 +1609,7 @@
             renderTrame(false);
             renderLog();
             renderSound();
+            renderTestFx();
             renderProgressTicks();
             tickClocks();
           } else {
@@ -1521,6 +1624,20 @@
         var touchPrompt = $("touch-prompt"), playerFill = $("player-fill");
         var warnBanner = $("warn-banner"), warnBannerText = $("warn-banner-text");
         var announcedSeq = null, pendingChime = null, soundReady = false, playerChannelShown = null;
+        /* État d'un test régie en cours sur le canal affiché (voir watchTestFx) :
+           warnLevel/warnUntil pilotent le visuel + le son des warnings de test
+           (retour automatique à l'expiration), fail affiche l'écran d'échec
+           (avec la voix) jusqu'à l'arrêt du test côté régie. */
+        var testState = { fxId: null, kind: null, warnLevel: 0, warnUntil: 0, fail: false };
+        function resetTestState(channel) {
+          var fx = channels[channel] ? channels[channel].testFx : null;
+          testState = {
+            fxId: fx ? fx.id : null,
+            kind: fx ? fx.kind : null,
+            warnLevel: 0, warnUntil: 0,
+            fail: !!(fx && fx.kind === "fail")
+          };
+        }
 
         function playerIdleText(ch, finished) {
           if (finished) return "LE DERNIER MÉTRO EST PARTI…";
@@ -1541,7 +1658,7 @@
           var ch = channels[view.channel];
           var team = teamOf(view.channel);
           var el = elapsedMs(ch);
-          var finished = ch.status !== "idle" && el >= TOTAL_MS;
+          var finished = (ch.status !== "idle" && el >= TOTAL_MS) || testState.fail;
           playerTeam.hidden = !team.color;
           if (team.color) {
             playerTeamName.textContent = team.name.toUpperCase();
@@ -1578,13 +1695,16 @@
           var ch = channels[view.channel];
           var el = elapsedMs(ch);
           var remaining = TOTAL_MS - el;
-          var finished = ch.status !== "idle" && el >= TOTAL_MS;
+          var finished = (ch.status !== "idle" && el >= TOTAL_MS) || testState.fail;
           /* Pression de fin de partie : dès 10 minutes restantes et jusqu'à
              la fin, cadre rouge pulsant, bandeau d'alerte et temps restant en
              très grand et en rouge ; tout s'intensifie à 5 minutes. Une fois
              le chrono à zéro, le warning s'efface au profit de l'écran
-             d'échec de la mission (voir renderPlayer). */
+             d'échec de la mission (voir renderPlayer). Pendant un test régie,
+             le niveau de warning du test remplace celui du chrono, le temps
+             de l'essai seulement. */
           var warnLevel = (ch.status !== "idle" && el >= ORANGE_MS && el < TOTAL_MS) ? (el >= RED_MS ? 2 : 1) : 0;
+          if (!finished && testState.warnUntil > Date.now()) warnLevel = Math.max(warnLevel, testState.warnLevel);
           playerRoot.classList.toggle("warn-10", warnLevel === 1);
           playerRoot.classList.toggle("warn-5", warnLevel === 2);
           playerRoot.classList.toggle("mission-failed", finished);
@@ -1627,14 +1747,19 @@
             renderPlayer(true);
           }
         }
-        /* Warning de fin de partie, écran joueurs uniquement : le son
-           d'alerte tendu part une seule fois quand le chrono de la partie en
-           cours sur ce canal atteint 50 minutes écoulées (il reste 10
-           minutes), puis une seule fois à 55 minutes (il reste 5 minutes).
+        /* Warning de fin de partie, écran joueurs uniquement : l'alarme part
+           une seule fois quand le chrono de la partie en cours sur ce canal
+           atteint 50 minutes écoulées (il reste 10 minutes), puis une seule
+           fois, plus insistante, à 55 minutes (il reste 5 minutes).
            À l'ouverture de l'écran ou au démarrage d'une partie, les seuils
            déjà dépassés sont marqués comme joués : pas de son après coup.
            Une remise à zéro (statut idle) réarme les deux seuils pour la
-           partie suivante. Côté régie, cette fonction n'est jamais appelée. */
+           partie suivante. Côté régie, cette fonction n'est jamais appelée.
+           Fiabilité : un seuil n'est marqué « joué » que si l'alarme est
+           réellement partie (ou si le son est coupé). Si le contexte audio
+           est suspendu à l'instant du seuil, la boucle (250 ms) réessaie
+           jusqu'à ce que le son parte — avant, le seuil était consommé en
+           silence et plus aucun son ne venait, c'est le bug signalé par Jo. */
         var warnRunId = null, warnTenFired = false, warnFiveFired = false;
         function checkPlayerWarnings() {
           if (view.kind !== "joueurs") return;
@@ -1652,20 +1777,93 @@
           }
           if (ch.status !== "running") return;
           if (el >= ORANGE_MS && !warnTenFired) {
-            warnTenFired = true;
-            if (soundEnabled) playWarningSound();
+            if (!soundEnabled || playWarningSound(1)) warnTenFired = true;
           }
           if (el >= RED_MS && !warnFiveFired) {
-            warnFiveFired = true;
-            if (soundEnabled) playWarningSound();
+            if (!soundEnabled || playWarningSound(2)) { warnFiveFired = true; warnTenFired = true; }
+          }
+        }
+        /* Échec de mission à 60:00, écran joueurs uniquement : quand le
+           chrono de la partie en cours tombe à zéro, la voix enregistrée
+           prononce « Échec de la mission. Vous êtes recalés. », une seule
+           fois, en plus du panneau d'échec affiché. Même logique que les
+           warnings : pas de voix après coup si l'écran s'ouvre sur une
+           partie déjà terminée, réarmement à la remise à zéro, et nouvel
+           essai à chaque passage de boucle tant que la voix n'est pas
+           réellement partie (fichier pas encore débloqué, par exemple). */
+        var failRunId = null, failVoiceFired = false;
+        function checkFailAnnouncement() {
+          if (view.kind !== "joueurs") return;
+          var ch = channels[view.channel];
+          if (ch.status === "idle") {
+            failRunId = null; failVoiceFired = false; pendingFailVoice = false;
+            return;
+          }
+          var el = elapsedMs(ch);
+          var finished = el >= TOTAL_MS;
+          if (failRunId !== ch.runId) {
+            failRunId = ch.runId;
+            failVoiceFired = finished;
+            return;
+          }
+          if (finished && !failVoiceFired) {
+            if (!soundEnabled) { failVoiceFired = true; return; }
+            if (playFailVoice()) failVoiceFired = true;
+            else pendingFailVoice = true;
+          }
+        }
+        /* Tests régie des alertes de fin, reçus via l'état du canal
+           (testFx publié par la régie, synchronisé comme le reste) :
+           - warn10 / warn5 : alarme + visuel du niveau demandé, retour
+             automatique à l'état normal après quelques secondes (warnUntil) ;
+           - fail : panneau d'échec + voix, maintenu tant que la régie
+             n'arrête pas le test (testFx repasse à null) ou ne remet pas
+             le chrono à zéro.
+           Un test déjà présent à l'ouverture de l'écran n'est pas rejoué :
+           resetTestState l'enregistre comme déjà vu (seul le panneau
+           d'échec d'un test en cours reste affiché, sans la voix). */
+        function watchTestFx() {
+          if (view.kind !== "joueurs") return;
+          var ch = channels[view.channel];
+          var fx = ch.testFx;
+          if (fx && fx.id !== testState.fxId) {
+            testState.fxId = fx.id;
+            testState.kind = fx.kind;
+            if (fx.kind === "warn10" || fx.kind === "warn5") {
+              testState.warnLevel = fx.kind === "warn5" ? 2 : 1;
+              testState.warnUntil = typeof fx.until === "number" ? fx.until : Date.now() + 6500;
+              if (soundEnabled) playWarningSound(testState.warnLevel);
+            } else if (fx.kind === "fail") {
+              testState.fail = true;
+              if (soundEnabled) playFailVoice();
+            }
+            renderPlayer(true);
+            return;
+          }
+          if (!fx && testState.kind === "fail" && testState.fail) {
+            testState.fail = false;
+            testState.kind = null;
+            testState.fxId = null;
+            renderPlayer(true);
+          } else if (!fx && testState.kind && testState.kind !== "fail") {
+            testState.kind = null;
+            testState.fxId = null;
           }
         }
         /* Miroir de l'état audio réel (toutes les 500 ms) + reprise auto. */
         window.setInterval(function () {
           if (view.kind !== "joueurs") return;
           if (audioCtx && audioCtx.state !== "running") primeAudio();
-          soundReady = stationAudioUnlocked || audioRunning();
+          soundReady = (stationAudioUnlocked && (voixUnlocked || voixFailed)) || audioRunning();
           touchPrompt.hidden = !(soundEnabled && !soundReady);
+          /* Voix d'échec en attente (lecture refusée faute de déblocage) :
+             nouvel essai dès que l'enregistrement est armé, tant que
+             l'écran d'échec (réel ou de test) est toujours affiché. */
+          if (pendingFailVoice && soundEnabled && voixUnlocked) {
+            var chNow = channels[view.channel];
+            var failShown = testState.fail || (chNow.status !== "idle" && elapsedMs(chNow) >= TOTAL_MS);
+            if (failShown && playFailVoice()) pendingFailVoice = false;
+          }
         }, 500);
         playerRoot.addEventListener("pointerdown", function () {
           primeAudio();
@@ -1675,6 +1873,10 @@
             if (pendingChime && soundEnabled && pendingChime.text === ch.currentText) {
               pendingChime = null;
               playStationDing();
+            }
+            if (pendingFailVoice && soundEnabled) {
+              var failShown = testState.fail || (ch.status !== "idle" && elapsedMs(ch) >= TOTAL_MS);
+              if (failShown && playFailVoice()) pendingFailVoice = false;
             }
           }, 60);
         });
@@ -1707,6 +1909,8 @@
           }
           announcedSeq = channels[channel].screenSeq;
           warnRunId = null; // seuils du warning recalés sur le canal affiché
+          failRunId = null; // voix d'échec recalée sur le canal affiché
+          resetTestState(channel); // un test déjà en cours n'est pas rejoué
           playerChannelShown = channel;
           viewRegie.hidden = true;
           viewJoueurs.hidden = false;
@@ -1788,6 +1992,57 @@
         });
         $("btn-test-sound-regie").addEventListener("click", function () { primeAudio(); playStationDing(); });
         $("btn-test-sound-player").addEventListener("click", function () { primeAudio(); playStationDing(); });
+
+        /* ================= Tests régie des alertes de fin =================
+           Les trois boutons publient un signal de test (testFx) dans l'état
+           du canal actif : les écrans joueurs de ce canal le reçoivent par la
+           synchronisation habituelle et jouent aussitôt le son + le visuel
+           demandés, sans qu'aucune partie soit lancée ni le chrono touché.
+           Warnings : l'écran revient tout seul à la normale après quelques
+           secondes, et la régie efface le signal dans la foulée. Échec :
+           l'écran reste affiché (avec la voix) jusqu'au bouton « Arrêter le
+           test » ou à la remise à zéro du chrono du canal. */
+        var testFxStatus = $("test-fx-status"), btnStopTest = $("btn-stop-test");
+        var regieTestTimer = null;
+        function renderTestFx() {
+          if (!btnStopTest || !testFxStatus) return;
+          var fx = channels[active].testFx;
+          btnStopTest.hidden = !fx;
+          if (fx) {
+            testFxStatus.hidden = false;
+            testFxStatus.textContent = "Test en cours sur « " + teamOf(active).name + " » : "
+              + (fx.kind === "fail" ? "écran d'échec + voix." : fx.kind === "warn5" ? "warning 5 minutes." : "warning 10 minutes.");
+          } else {
+            testFxStatus.hidden = true;
+            testFxStatus.textContent = "";
+          }
+        }
+        function stopTestFx() {
+          if (regieTestTimer) { window.clearTimeout(regieTestTimer); regieTestTimer = null; }
+          if (channels[active].testFx) {
+            channels[active].testFx = null;
+            publishChannel(active);
+          }
+          renderTestFx();
+        }
+        function startTestFx(kind) {
+          primeAudio();
+          var fx = { kind: kind, id: Date.now(), until: Date.now() + 6500 };
+          channels[active].testFx = fx;
+          publishChannel(active);
+          if (regieTestTimer) window.clearTimeout(regieTestTimer);
+          regieTestTimer = null;
+          if (kind !== "fail") {
+            regieTestTimer = window.setTimeout(function () {
+              if (channels[active].testFx && channels[active].testFx.id === fx.id) stopTestFx();
+            }, 7200);
+          }
+          renderTestFx();
+        }
+        $("btn-test-warn10").addEventListener("click", function () { startTestFx("warn10"); });
+        $("btn-test-warn5").addEventListener("click", function () { startTestFx("warn5"); });
+        $("btn-test-fail").addEventListener("click", function () { startTestFx("fail"); });
+        btnStopTest.addEventListener("click", stopTestFx);
         $("btn-edit-toggle").addEventListener("click", function () {
           editMode = !editMode;
           editingId = null;
@@ -1818,6 +2073,8 @@
           } else {
             watchPlayerAnnouncements();
             checkPlayerWarnings();
+            checkFailAnnouncement();
+            watchTestFx();
             tickPlayer();
           }
         }, 250);
@@ -1865,6 +2122,7 @@
             viewRegie.hidden = true;
             viewJoueurs.hidden = false;
             announcedSeq = channels[view.channel].screenSeq;
+            resetTestState(view.channel);
             acquireWakeLock();
             renderPlayer(true);
           } else {
