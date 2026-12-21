@@ -343,7 +343,7 @@
           </span>
           <button type="button" class="switch" id="sound-switch" role="switch" aria-checked="true" aria-label="Activer ou couper le son des écrans joueurs"><span class="knob"></span></button>
           <button type="button" class="btn-test-sound" id="btn-test-sound-regie">▶ Tester le son</button>
-          <p class="sound-help">Mise en place le matin : ouvre l'écran joueurs sur la tablette et touche-le une fois pour armer le son. L'écran reste ensuite allumé tout seul (anti-veille) et le son reste armé toute la journée, sans plus y toucher : à chaque nouvel indice, le jingle de gare — les quatre notes do, sol, la bémol, mi bémol, façon SNCF — retentit fort, deux fois de suite ; les indices ne sont plus lus à voix haute. Le toucher n'est à refaire que si la page a été fermée ou rechargée ; tant que le son n'est pas armé, l'écran joueurs affiche « Touchez l'écran une fois pour activer le son ».</p>
+          <p class="sound-help">Mise en place le matin : ouvre l'écran joueurs sur la tablette et touche-le une fois pour armer le son. L'écran reste ensuite allumé tout seul (anti-veille) et le son reste armé toute la journée, sans plus y toucher : à chaque nouvel indice, le jingle de gare — les quatre notes do, sol, la bémol, mi bémol, façon SNCF — retentit fort, une seule fois ; les indices ne sont plus lus à voix haute. Le toucher n'est à refaire que si la page a été fermée ou rechargée ; tant que le son n'est pas armé, l'écran joueurs affiche « Touchez l'écran une fois pour activer le son ».</p>
         </section>
 
         <section class="console-box" id="console-box" aria-label="Console du canal actif">
@@ -800,7 +800,7 @@
            do – sol – la bémol – mi bémol (523,25 – 392,00 – 415,30 – 622,25 Hz),
            notes inchangées, mais chantées : souffle, timbre vocal à formants,
            phrasé lent et lié (notes d'environ 0,45 s, dernière tenue ~1 s),
-           fort volume, joué deux fois de suite, synthétisé en WebAudio,
+           fort volume, joué une seule fois, synthétisé en WebAudio,
            aucun fichier. */
         function playStationDing() {
           primeAudio();
@@ -809,18 +809,16 @@
             var now = audioCtx.currentTime + 0.03;
             var jingleNotes = [523.25, 392.00, 415.30, 622.25];
             var step = 0.45;
-            // Chaque phrase : souffle (~0,25 s) puis les 4 notes liées ;
-            // durée d'une phrase ≈ 0,22 + 3 × 0,45 + 1,02 ≈ 2,6 s.
-            [0, 2.9].forEach(function (off) {
-              var phrase = now + off;
-              playBreath(phrase);
-              var notesAt = phrase + 0.22;
-              jingleNotes.forEach(function (f, i) {
-                var isLast = i === jingleNotes.length - 1;
-                // Durée légèrement supérieure au pas (sauf la dernière,
-                // tenue ~1 s) pour le fondu enchaîné entre notes.
-                vocalTone(f, notesAt + i * step, isLast ? 1.02 : 0.62, 0.95);
-              });
+            // Une seule phrase : souffle (~0,25 s) puis les 4 notes liées ;
+            // durée ≈ 0,22 + 3 × 0,45 + 1,02 ≈ 2,6 s.
+            var phrase = now;
+            playBreath(phrase);
+            var notesAt = phrase + 0.22;
+            jingleNotes.forEach(function (f, i) {
+              var isLast = i === jingleNotes.length - 1;
+              // Durée légèrement supérieure au pas (sauf la dernière,
+              // tenue ~1 s) pour le fondu enchaîné entre notes.
+              vocalTone(f, notesAt + i * step, isLast ? 1.02 : 0.62, 0.95);
             });
             return true;
           } catch (e) { return false; }
