@@ -897,14 +897,6 @@
           if (playFileDing()) return true;
           return playSynthDing();
         }
-        function beep(freq, durMs, times) {
-          if (!audioCtx || audioCtx.state !== "running") return;
-          try {
-            for (var i = 0; i < (times || 1); i++) {
-              tone(freq, audioCtx.currentTime + i * (durMs / 1000 + 0.12), durMs / 1000, 0.7);
-            }
-          } catch (e) { /* best-effort */ }
-        }
         function vibrate(pattern) {
           try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* ignore */ }
         }
@@ -992,9 +984,19 @@
           catch (e) { row.scrollIntoView(); }
         }
 
-        /* ================= Alertes régie (pré-alerte + repère) ================= */
+        /* ================= Alertes aux heures des indices =================
+           À la demande de Jo : aucun bip, aucun son d'alerte quand le
+           chronomètre atteint l'heure d'un indice — surtout pas sur l'écran
+           joueurs, où les joueurs ne doivent rien entendre ni deviner qu'un
+           indice est dû. Cette fonction ne tourne donc qu'en vue régie, et
+           encore sans aucun son : seuls restent la vibration (appareils qui
+           la gèrent) et les repères visuels côté régie (indice mis en avant,
+           cadre rouge « à envoyer »). Le seul son autorisé sur l'écran
+           joueurs reste le jingle de gare, au moment où un indice est
+           effectivement envoyé et s'affiche (voir watchPlayerAnnouncements). */
         var fired = {};
         function checkAlerts() {
+          if (view.kind === "joueurs") return; // écran joueurs : silence total aux heures des indices
           TEAMS.forEach(function (t) {
             var ch = channels[t.channel];
             if (ch.status !== "running") return;
@@ -1006,12 +1008,10 @@
               var dueKey = t.channel + ":" + ch.runId + ":" + h.id + ":due";
               if (el >= due - 60000 && el < due && !fired[preKey]) {
                 fired[preKey] = true;
-                beep(660, 130, 1);
                 vibrate(150);
               }
               if (el >= due && !fired[dueKey]) {
                 fired[dueKey] = true;
-                beep(880, 220, 2);
                 vibrate([200, 100, 200]);
               }
             });
