@@ -323,11 +323,61 @@
         background: none; border: 0; color: rgba(169,158,134,.55); font-size: .8rem;
         padding: 10px 8px; min-height: 40px;
       }
+
+      /* ---------- Code d'accès ---------- */
+      .gate {
+        min-height: 100vh; min-height: 100dvh; width: 100%;
+        display: flex; align-items: center; justify-content: center;
+        padding: 24px 16px calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      .gate-card {
+        width: 100%; max-width: 26rem;
+        border: 2px solid var(--accent); border-radius: 8px;
+        background: rgba(0,0,0,.72); box-shadow: 0 0 32px rgba(245,166,35,.22);
+        padding: 28px 22px 24px; text-align: center;
+      }
+      .gate-sign {
+        margin: 0; font-family: var(--font-signage); font-weight: 900; letter-spacing: .14em;
+        color: var(--accent); text-shadow: 0 0 18px rgba(245,166,35,.5); font-size: 1.35rem; line-height: 1.2;
+      }
+      .gate-sub { margin: 10px 0 0; font-size: .95rem; color: var(--dim); }
+      .gate-form { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+      .gate-form label { text-align: left; font-size: .85rem; font-weight: 700; color: var(--text); }
+      .gate-input {
+        width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--text);
+        border-radius: var(--radius); padding: 12px 14px; min-height: 52px; font-size: 1.05rem; text-align: center;
+        letter-spacing: .02em;
+      }
+      .gate-input::placeholder { color: var(--dim); letter-spacing: normal; }
+      .gate-btn {
+        width: 100%; border: 0; border-radius: var(--radius); padding: 13px 16px; min-height: 52px;
+        background: var(--accent); color: var(--on-accent);
+        font-family: var(--font-signage); font-size: 1.05rem; font-weight: 900; letter-spacing: .02em;
+      }
+      .gate-error { margin: 2px 0 0; font-size: .92rem; color: var(--zone-red); min-height: 1.3em; }
+      .gate-help { margin: 6px 0 0; font-size: .8rem; color: var(--dim); }
     </style>
   </head>
   <body>
+    <!-- ================= CODE D'ACCÈS ================= -->
+    <div id="view-gate">
+      <div class="gate tile-wall">
+        <div class="gate-card">
+          <p class="gate-sign">STATION ABANDONNÉE</p>
+          <p class="gate-sub">Entre le code d'accès pour ouvrir la régie et les écrans joueurs.</p>
+          <form class="gate-form" id="gate-form" autocomplete="off">
+            <label for="gate-input">Code d'accès</label>
+            <input class="gate-input" type="password" id="gate-input" placeholder="Code d'accès" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
+            <p class="gate-error" id="gate-error" role="alert" hidden>Code incorrect, réessaie.</p>
+            <button type="submit" class="gate-btn" id="gate-submit">Entrer</button>
+          </form>
+          <p class="gate-help">Une fois le bon code entré, cet appareil le retient pour les prochaines ouvertures.</p>
+        </div>
+      </div>
+    </div>
+
     <!-- ================= RÉGIE ================= -->
-    <div id="view-regie">
+    <div id="view-regie" hidden>
       <main class="wrap">
         <section aria-label="Les équipes et le mode classique">
           <div class="glance" id="glance"></div>
@@ -1542,16 +1592,91 @@
           }
         }, 250);
 
-        /* ================= Démarrage ================= */
-        initFirebase();
-        if (view.kind === "joueurs") {
+        /* ================= Code d'accès =================
+           Demandé à l'entrée, avant la régie et l'écran joueurs.
+           Le code choisi (tout attaché, en minuscules) n'apparaît pas en
+           clair dans la page : on ne conserve que son empreinte SHA-256,
+           comparée à celle du code saisi. Une fois le bon code saisi,
+           l'appareil retient un jeton d'accès (stockage local) pour ne pas
+           le redemander à chaque ouverture. Barrière côté client : elle
+           bloque l'accès ordinaire à la régie, sans prétendre remplacer
+           une authentification serveur. */
+        var ACCESS_HASH = "bc66fb1f4dc9161ed677b381b1a6c61259108c3f9c757e962418ac9c61bee4ed";
+        var ACCESS_FALLBACK = 3961426661; // empreinte FNV-1a du même code, si SHA-256 est indisponible
+        var ACCESS_TOKEN = "2d5e9a295dcc00a6da3d0777df760923f7453491f292b0e55ff2c1c38dc4af5d";
+        var ACCESS_KEY = "station-abandonnee-2:access";
+        var gateView = $("view-gate"), gateForm = $("gate-form"), gateInput = $("gate-input"), gateError = $("gate-error");
+        var appStarted = false;
+        function fnv1a(str) {
+          var h = 0x811c9dc5;
+          for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+          return h >>> 0;
+        }
+        function sha256Hex(str) {
+          if (!(window.crypto && window.crypto.subtle && window.crypto.subtle.digest)) return Promise.resolve(null);
+          return window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)).then(function (buf) {
+            var bytes = new Uint8Array(buf), hex = "";
+            for (var i = 0; i < bytes.length; i++) hex += ("0" + bytes[i].toString(16)).slice(-2);
+            return hex;
+          }).catch(function () { return null; });
+        }
+        function isAccessGranted() {
+          try { return window.localStorage.getItem(ACCESS_KEY) === ACCESS_TOKEN; } catch (e) { return false; }
+        }
+        function rememberAccess() {
+          try { window.localStorage.setItem(ACCESS_KEY, ACCESS_TOKEN); } catch (e) { /* stockage indisponible : le code sera redemandé */ }
+        }
+        function startApp() {
+          if (appStarted) return;
+          appStarted = true;
+          if (gateView) gateView.hidden = true;
+          initFirebase();
+          if (view.kind === "joueurs") {
+            viewRegie.hidden = true;
+            viewJoueurs.hidden = false;
+            announcedSeq = channels[view.channel].screenSeq;
+            acquireWakeLock();
+            renderPlayer(true);
+          } else {
+            viewJoueurs.hidden = true;
+            viewRegie.hidden = false;
+            renderAll();
+          }
+        }
+        function showGate() {
+          if (gateView) gateView.hidden = false;
           viewRegie.hidden = true;
-          viewJoueurs.hidden = false;
-          announcedSeq = channels[view.channel].screenSeq;
-          acquireWakeLock();
-          renderPlayer(true);
+          viewJoueurs.hidden = true;
+          if (gateInput) {
+            try { gateInput.focus(); } catch (e) { /* ignore */ }
+          }
+        }
+        if (gateForm) {
+          gateForm.addEventListener("submit", function (ev) {
+            ev.preventDefault();
+            var entered = gateInput ? gateInput.value.trim().toLowerCase() : "";
+            var reject = function () {
+              if (gateError) { gateError.textContent = "Code incorrect, réessaie."; gateError.hidden = false; }
+              if (gateInput) { gateInput.value = ""; try { gateInput.focus(); } catch (e) { /* ignore */ } }
+            };
+            sha256Hex(entered).then(function (hex) {
+              var ok = hex ? (hex === ACCESS_HASH) : (fnv1a(entered) === ACCESS_FALLBACK);
+              if (ok) {
+                if (gateError) gateError.hidden = true;
+                rememberAccess();
+                startApp();
+              } else {
+                reject();
+              }
+            });
+          });
+        }
+
+        /* ================= Démarrage ================= */
+        if (isAccessGranted()) {
+          startApp();
         } else {
-          renderAll();
+          showGate();
         }
       })();
     </script>
