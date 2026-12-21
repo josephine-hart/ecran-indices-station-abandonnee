@@ -343,7 +343,7 @@
           </span>
           <button type="button" class="switch" id="sound-switch" role="switch" aria-checked="true" aria-label="Activer ou couper le son des écrans joueurs"><span class="knob"></span></button>
           <button type="button" class="btn-test-sound" id="btn-test-sound-regie">▶ Tester le son</button>
-          <p class="sound-help">Mise en place le matin : ouvre l'écran joueurs sur la tablette et touche-le une fois pour armer le son. L'écran reste ensuite allumé tout seul (anti-veille) et le son reste armé toute la journée, sans plus y toucher : à chaque nouvel indice, le jingle de gare — les quatre notes do, sol, la bémol, mi bémol, façon SNCF — retentit fort, une seule fois ; les indices ne sont plus lus à voix haute. Le toucher n'est à refaire que si la page a été fermée ou rechargée ; tant que le son n'est pas armé, l'écran joueurs affiche « Touchez l'écran une fois pour activer le son ».</p>
+          <p class="sound-help">Mise en place le matin : ouvre l'écran joueurs sur la tablette et touche-le une fois pour armer le son. L'écran reste ensuite allumé tout seul (anti-veille) et le son reste armé toute la journée, sans plus y toucher : à chaque nouvel indice, le son de gare choisi par Jo retentit fort, une seule fois ; les indices ne sont plus lus à voix haute. Le toucher n'est à refaire que si la page a été fermée ou rechargée ; tant que le son n'est pas armé, l'écran joueurs affiche « Touchez l'écran une fois pour activer le son ».</p>
         </section>
 
         <section class="console-box" id="console-box" aria-label="Console du canal actif">
@@ -673,7 +673,35 @@
 
         /* ================= Son : jingle de gare seul, jamais de voix ================= */
         var audioCtx = null;
+        /* Le vrai son de gare choisi par Jo : fichier audio placé à côté de
+           la page, préchargé dès le démarrage, débloqué au premier toucher
+           (lecture muette immédiate puis pause, technique habituelle). */
+        var stationAudio = null;
+        var stationAudioFailed = false;
+        var stationAudioUnlocked = false;
+        try {
+          stationAudio = new Audio("jingle-gare.mp3");
+          stationAudio.preload = "auto";
+          stationAudio.volume = 1;
+          stationAudio.addEventListener("error", function () { stationAudioFailed = true; });
+          stationAudio.load();
+        } catch (e) { stationAudioFailed = true; }
+        function unlockStationAudio() {
+          if (!stationAudio || stationAudioFailed || stationAudioUnlocked) return;
+          try {
+            stationAudio.muted = true;
+            var p = stationAudio.play();
+            var done = function () {
+              try { stationAudio.pause(); stationAudio.currentTime = 0; } catch (e) {}
+              stationAudio.muted = false;
+              stationAudioUnlocked = true;
+            };
+            if (p && p.then) p.then(done).catch(function () { stationAudio.muted = false; });
+            else done();
+          } catch (e) { /* le repli synthétisé prendra le relais */ }
+        }
         function primeAudio() {
+          unlockStationAudio();
           try {
             var Ctor = window.AudioContext || window.webkitAudioContext;
             if (!Ctor) return;
@@ -694,7 +722,7 @@
           osc.connect(gain); gain.connect(audioCtx.destination);
           osc.start(t0); osc.stop(t0 + dur + 0.05);
         }
-        /* ===== Alerte sonore unique : le jingle de gare (type SNCF) ===== */
+        /* ===== Jingle de gare synthétisé : repli si le fichier son manque ===== */
         /* Les notes étaient déjà les bonnes ; ce qui rendait l'ancienne version
            méconnaissable, c'était le timbre de bip et le phrasé sec. L'original
            est CHANTÉ par deux voix de femmes, précédé d'un léger souffle, avec
@@ -796,13 +824,13 @@
           oscs.forEach(function (o) { o.start(t0); o.stop(t0 + dur + 0.05); });
           lfo.start(t0); lfo.stop(t0 + dur + 0.05);
         }
-        /* L'unique alerte : le jingle d'annonce de gare (type SNCF) —
+        /* Repli automatique quand le fichier « jingle-gare.mp3 » est
+           introuvable ou illisible : le jingle d'annonce de gare (type SNCF) —
            do – sol – la bémol – mi bémol (523,25 – 392,00 – 415,30 – 622,25 Hz),
-           notes inchangées, mais chantées : souffle, timbre vocal à formants,
-           phrasé lent et lié (notes d'environ 0,45 s, dernière tenue ~1 s),
-           fort volume, joué une seule fois, synthétisé en WebAudio,
-           aucun fichier. */
-        function playStationDing() {
+           chanté : souffle, timbre vocal à formants, phrasé lent et lié
+           (notes d'environ 0,45 s, dernière tenue ~1 s), fort volume,
+           joué une seule fois, synthétisé en WebAudio. */
+        function playSynthDing() {
           primeAudio();
           if (!audioCtx || audioCtx.state !== "running") return false;
           try {
@@ -822,6 +850,27 @@
             });
             return true;
           } catch (e) { return false; }
+        }
+        /* Alerte principale : le fichier son de gare choisi par Jo, joué
+           une seule fois, depuis le début, à plein volume. Si le fichier
+           est introuvable, illisible ou si la lecture est refusée, repli
+           automatique sur le jingle synthétisé ci-dessus : jamais d'écran
+           joueurs sans alerte sonore. */
+        function playFileDing() {
+          if (!stationAudio || stationAudioFailed) return false;
+          try {
+            stationAudio.muted = false;
+            stationAudio.volume = 1;
+            try { stationAudio.currentTime = 0; } catch (e) { /* pas encore chargé : la lecture partira du début */ }
+            var p = stationAudio.play();
+            if (p && p.catch) p.catch(function () { playSynthDing(); });
+            return true;
+          } catch (e) { return false; }
+        }
+        function playStationDing() {
+          primeAudio();
+          if (playFileDing()) return true;
+          return playSynthDing();
         }
         function beep(freq, durMs, times) {
           if (!audioCtx || audioCtx.state !== "running") return;
@@ -1299,13 +1348,13 @@
         window.setInterval(function () {
           if (view.kind !== "joueurs") return;
           if (audioCtx && audioCtx.state !== "running") primeAudio();
-          soundReady = audioRunning();
+          soundReady = stationAudioUnlocked || audioRunning();
           touchPrompt.hidden = !(soundEnabled && !soundReady);
         }, 500);
         playerRoot.addEventListener("pointerdown", function () {
           primeAudio();
           window.setTimeout(function () {
-            if (!audioRunning()) return;
+            if (!stationAudioUnlocked && !audioRunning()) return;
             var ch = channels[view.channel];
             if (pendingChime && soundEnabled && pendingChime.text === ch.currentText) {
               pendingChime = null;
