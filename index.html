@@ -119,6 +119,31 @@
       }
       .switch[aria-checked="true"] { background: var(--accent); }
       .switch[aria-checked="true"] .knob { left: 27px; }
+      .sound-picker { width: 100%; margin-top: 4px; }
+      .sound-picker-title { margin: 0 0 8px; font-size: .82rem; font-weight: 700; letter-spacing: .06em; color: var(--dim); }
+      .sound-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+      .sound-option {
+        display: flex; align-items: center; gap: 10px; width: 100%;
+        border: 1px solid var(--border); background: var(--surface-2);
+        border-radius: 10px; padding: 8px 10px; color: var(--text); text-align: left;
+      }
+      .sound-option.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: #33270f; }
+      .sound-option .sound-radio {
+        flex: none; width: 20px; height: 20px; border-radius: 50%;
+        border: 2px solid var(--dim); display: flex; align-items: center; justify-content: center;
+      }
+      .sound-option.selected .sound-radio { border-color: var(--accent); }
+      .sound-option.selected .sound-radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+      .sound-option .sound-name { flex: 1 1 auto; min-width: 0; font-weight: 700; font-size: .95rem; }
+      .sound-option .sound-name small { display: block; font-weight: 400; font-size: .78rem; color: var(--dim); }
+      .btn-listen {
+        flex: none; display: inline-flex; align-items: center; gap: 6px;
+        border: 1px solid var(--accent); background: transparent; color: var(--accent);
+        border-radius: 999px; padding: 7px 14px; font-size: .88rem; font-weight: 700; min-height: 38px;
+      }
+      .player-sound-details { margin-top: 8px; border: 1px solid var(--border); border-radius: 10px; background: rgba(0,0,0,.55); padding: 8px 12px; }
+      .player-sound-details summary { cursor: pointer; font-family: var(--font-narrow); font-size: .88rem; letter-spacing: .12em; color: var(--accent); padding: 6px 0; }
+      .player-sound-details .sound-picker { margin-top: 8px; }
 
       /* ---------- Console du canal actif ---------- */
       .console-box {
@@ -337,7 +362,8 @@
             Son des écrans joueurs
           </span>
           <button type="button" class="switch" id="sound-switch" role="switch" aria-checked="true" aria-label="Activer ou couper le son des écrans joueurs"><span class="knob"></span></button>
-          <p class="sound-help">Mise en place le matin : ouvre l'écran joueurs sur la tablette et touche-le une fois pour armer le son. L'écran reste ensuite allumé tout seul (anti-veille) et le son reste armé toute la journée, sans plus y toucher : à chaque indice, seul un « ding » d'annonce façon gare retentit — les indices ne sont plus lus à voix haute. Le toucher n'est à refaire que si la page a été fermée ou rechargée ; tant que le son n'est pas armé, l'écran joueurs affiche « Touchez l'écran une fois pour activer le son ».</p>
+          <p class="sound-help">Mise en place le matin : ouvre l'écran joueurs sur la tablette et touche-le une fois pour armer le son. L'écran reste ensuite allumé tout seul (anti-veille) et le son reste armé toute la journée, sans plus y toucher : à chaque indice, c'est la sonnerie choisie ci-dessous qui retentit, fort — les indices ne sont plus lus à voix haute. Le toucher n'est à refaire que si la page a été fermée ou rechargée ; tant que le son n'est pas armé, l'écran joueurs affiche « Touchez l'écran une fois pour activer le son ». Le choix de la sonnerie est enregistré sur cet appareil : choisis-la de préférence sur la tablette joueurs elle-même (même réglage en bas de l'écran joueurs).</p>
+          <div class="sound-picker" id="sound-picker-regie"></div>
         </section>
 
         <section class="console-box" id="console-box" aria-label="Console du canal actif">
@@ -409,6 +435,10 @@
           </p>
         </div>
         <div class="player-fill" id="player-fill"></div>
+        <details class="player-sound-details" id="player-sound-details">
+          <summary id="player-sound-summary">Sonnerie d'alerte — Cloche de gare</summary>
+          <div class="sound-picker" id="sound-picker-player"></div>
+        </details>
         <div class="player-foot">
           <button type="button" class="gm-link" id="btn-back-regie">← Régie</button>
           <button type="button" class="gm-link" id="btn-fullscreen">Plein écran</button>
@@ -675,32 +705,137 @@
           } catch (e) { /* pas d'audio : l'alerte visuelle reste */ }
         }
         function audioRunning() { return audioCtx != null && audioCtx.state === "running"; }
-        function tone(freq, t0, dur, vol) {
+        function tone(freq, t0, dur, vol) { toneEx(freq, t0, dur, vol, "sine"); }
+        function toneEx(freq, t0, dur, vol, type) {
           var osc = audioCtx.createOscillator();
           var gain = audioCtx.createGain();
-          osc.type = "sine";
+          osc.type = type || "sine";
           osc.frequency.value = freq;
           gain.gain.setValueAtTime(0.0001, t0);
-          gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.02);
           gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
           osc.connect(gain); gain.connect(audioCtx.destination);
           osc.start(t0); osc.stop(t0 + dur + 0.05);
         }
-        /* Carillon d'annonce de gare : deux tons doux, « ding-dong ». */
-        function playStationDing() {
+        /* ===== Choix de la sonnerie d'alerte (enregistré sur cet appareil) ===== */
+        var SOUND_KEY = "station-abandonnee-2:sound-choice";
+        var SOUNDS = [
+          { id: "cloche", name: "Cloche de gare", desc: "Trois coups de cloche francs et forts" },
+          { id: "carillon", name: "Carillon annonce", desc: "Ding-dong d'annonce de gare, joué deux fois" },
+          { id: "bips", name: "Alerte bips", desc: "Quatre bips nets et rapprochés, très audibles" },
+          { id: "gong", name: "Gong", desc: "Un coup grave, résonnant et long" },
+          { id: "clochette", name: "Clochette rapide", desc: "Une série de tintements rapides répétés" },
+          { id: "klaxon", name: "Klaxon de train", desc: "Accord grave et puissant — un coup long, un coup court" }
+        ];
+        function loadSoundChoice() {
+          try {
+            var v = window.localStorage.getItem(SOUND_KEY);
+            for (var i = 0; i < SOUNDS.length; i++) if (SOUNDS[i].id === v) return v;
+          } catch (e) { /* stockage indisponible : défaut */ }
+          return "cloche";
+        }
+        var selectedSound = loadSoundChoice();
+        function saveSoundChoice(id) {
+          selectedSound = id;
+          try { window.localStorage.setItem(SOUND_KEY, id); } catch (e) { /* best-effort */ }
+          renderSoundPickers();
+        }
+        function soundName(id) {
+          for (var i = 0; i < SOUNDS.length; i++) if (SOUNDS[i].id === id) return SOUNDS[i].name;
+          return SOUNDS[0].name;
+        }
+        function bellStrike(t0, base, vol) {
+          tone(base, t0, 0.7, vol);
+          tone(base * 1.5, t0, 0.55, vol * 0.55);
+          tone(base * 2.02, t0, 0.4, vol * 0.32);
+          tone(base * 2.74, t0, 0.28, vol * 0.18);
+        }
+        /* Toutes les sonneries : fort volume, synthétisées en WebAudio, aucun fichier. */
+        function playSoundById(id) {
           primeAudio();
           if (!audioCtx || audioCtx.state !== "running") return false;
           try {
-            tone(659.25, audioCtx.currentTime, 0.55, 0.3);
-            tone(523.25, audioCtx.currentTime + 0.28, 0.55, 0.3);
+            var now = audioCtx.currentTime + 0.03;
+            if (id === "carillon") {
+              // Ding-dong descendant, deux fois, fort.
+              [0, 1.0].forEach(function (off) {
+                tone(659.25, now + off, 0.6, 0.95);
+                tone(1318.5, now + off, 0.3, 0.3);
+                tone(523.25, now + off + 0.38, 0.7, 0.95);
+                tone(1046.5, now + off + 0.38, 0.3, 0.3);
+              });
+            } else if (id === "bips") {
+              for (var i = 0; i < 4; i++) {
+                toneEx(987.77, now + i * 0.26, 0.18, 0.85, "square");
+                tone(1975.5, now + i * 0.26, 0.12, 0.25);
+              }
+            } else if (id === "gong") {
+              tone(98, now, 2.6, 1.0);
+              tone(147.2, now, 2.1, 0.6);
+              tone(196.4, now, 1.6, 0.42);
+              tone(247.1, now, 1.1, 0.25);
+              toneEx(65.4, now, 2.8, 0.7, "triangle");
+            } else if (id === "clochette") {
+              for (var j = 0; j < 10; j++) {
+                bellStrike(now + j * 0.14, j % 2 ? 1567.98 : 2093, 0.55);
+              }
+            } else if (id === "klaxon") {
+              // Accord de klaxon de train (sawtooth) : un coup long, un coup court.
+              var chord = [164.81, 207.65, 246.94, 311.13];
+              [[0, 0.95], [1.3, 0.45]].forEach(function (blast) {
+                chord.forEach(function (f) {
+                  toneEx(f, now + blast[0], blast[1], 0.34, "sawtooth");
+                  tone(f, now + blast[0], blast[1], 0.3);
+                });
+              });
+            } else {
+              // « cloche » (défaut) : trois coups de cloche francs et forts.
+              bellStrike(now, 783.99, 0.95);
+              bellStrike(now + 0.55, 783.99, 0.95);
+              bellStrike(now + 1.1, 783.99, 1.0);
+            }
             return true;
           } catch (e) { return false; }
+        }
+        function playSelectedSound() { return playSoundById(selectedSound); }
+        /* Ancien nom conservé : tous les appels existants jouent la sonnerie choisie. */
+        function playStationDing() { return playSelectedSound(); }
+        function renderSoundPickers() {
+          ["sound-picker-regie", "sound-picker-player"].forEach(function (cid) {
+            var box = document.getElementById(cid);
+            if (!box) return;
+            var html = '<p class="sound-picker-title">SONNERIE D\'ALERTE — TOUCHE UNE LIGNE POUR LA CHOISIR, « ÉCOUTER » POUR LA TESTER</p><ul class="sound-list">';
+            SOUNDS.forEach(function (s) {
+              var sel = s.id === selectedSound;
+              html += '<li><div class="sound-option' + (sel ? " selected" : "") + '" data-sound-row="' + s.id + '" role="button" tabindex="0" aria-pressed="' + sel + '" aria-label="Choisir la sonnerie ' + esc(s.name) + '">'
+                + '<span class="sound-radio" aria-hidden="true"></span>'
+                + '<span class="sound-name">' + esc(s.name) + "<small>" + esc(s.desc) + "</small></span>"
+                + '<button type="button" class="btn-listen" data-listen="' + s.id + '" aria-label="Écouter la sonnerie ' + esc(s.name) + '">▶ Écouter</button>'
+                + "</div></li>";
+            });
+            html += "</ul>";
+            box.innerHTML = html;
+            Array.prototype.forEach.call(box.querySelectorAll("[data-listen]"), function (b) {
+              b.addEventListener("click", function (ev) {
+                ev.stopPropagation();
+                primeAudio();
+                playSoundById(b.getAttribute("data-listen"));
+              });
+            });
+            Array.prototype.forEach.call(box.querySelectorAll("[data-sound-row]"), function (row) {
+              function choose() { saveSoundChoice(row.getAttribute("data-sound-row")); }
+              row.addEventListener("click", choose);
+              row.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); choose(); } });
+            });
+          });
+          var sum = document.getElementById("player-sound-summary");
+          if (sum) sum.textContent = "Sonnerie d'alerte — " + soundName(selectedSound) + " (toucher pour changer)";
         }
         function beep(freq, durMs, times) {
           if (!audioCtx || audioCtx.state !== "running") return;
           try {
             for (var i = 0; i < (times || 1); i++) {
-              tone(freq, audioCtx.currentTime + i * (durMs / 1000 + 0.12), durMs / 1000, 0.25);
+              tone(freq, audioCtx.currentTime + i * (durMs / 1000 + 0.12), durMs / 1000, 0.7);
             }
           } catch (e) { /* best-effort */ }
         }
@@ -1327,6 +1462,7 @@
         }, 250);
 
         /* ================= Démarrage ================= */
+        renderSoundPickers();
         initFirebase();
         if (view.kind === "joueurs") {
           viewRegie.hidden = true;
