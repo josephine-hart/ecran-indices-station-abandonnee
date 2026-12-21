@@ -324,6 +324,45 @@
         padding: 10px 8px; min-height: 40px;
       }
 
+      /* ---------- Alerte fin de partie (écran joueurs, 10 puis 5 min restantes) ---------- */
+      @keyframes warn-frame {
+        0%, 100% { box-shadow: inset 0 0 0 4px rgba(239, 68, 68, 0.45), inset 0 0 42px rgba(239, 68, 68, 0.14); }
+        50% { box-shadow: inset 0 0 0 7px rgba(239, 68, 68, 0.9), inset 0 0 74px rgba(239, 68, 68, 0.32); }
+      }
+      .player.warn-10 { animation: warn-frame 1.6s ease-in-out infinite; }
+      .player.warn-5 { animation: warn-frame 0.8s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .player.warn-10, .player.warn-5 { animation: none; box-shadow: inset 0 0 0 6px rgba(239, 68, 68, 0.8), inset 0 0 60px rgba(239, 68, 68, 0.25); }
+      }
+      .player.warn-10 .player-clock { font-size: 15.5vw; }
+      .player.warn-5 .player-clock { font-size: 18vw; }
+      @media (min-width: 640px) {
+        .player.warn-10 .player-clock { font-size: 7.5rem; }
+        .player.warn-5 .player-clock { font-size: 9rem; }
+      }
+      @media (min-width: 1024px) {
+        .player.warn-10 .player-clock { font-size: 10rem; }
+        .player.warn-5 .player-clock { font-size: 12rem; }
+      }
+      .player.warn-10 .hint-panel { border-color: rgba(249, 115, 22, 0.75); }
+      .player.warn-5 .hint-panel { border-color: #ef4444; }
+      .warn-banner {
+        margin: 12px auto 0; width: 100%;
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        background: #b91c1c; color: #fff; border-radius: 6px; padding: 10px 16px;
+        font-family: var(--font-signage); font-weight: 900; letter-spacing: .12em; text-align: center;
+        font-size: 1.05rem; line-height: 1.25;
+      }
+      .warn-banner .icon { width: 24px; height: 24px; }
+      @media (min-width: 640px) { .warn-banner { font-size: 1.5rem; } }
+      @media (min-width: 1024px) { .warn-banner { font-size: 1.9rem; } }
+      @keyframes warn-banner-pulse {
+        0%, 100% { background: #b91c1c; }
+        50% { background: #ef4444; }
+      }
+      .warn-banner.level5 { animation: warn-banner-pulse 0.8s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) { .warn-banner.level5 { animation: none; background: #ef4444; } }
+
       /* ---------- Code d'accès ---------- */
       .gate {
         min-height: 100vh; min-height: 100dvh; width: 100%;
@@ -393,7 +432,7 @@
           </span>
           <button type="button" class="switch" id="sound-switch" role="switch" aria-checked="true" aria-label="Activer ou couper le son des écrans joueurs"><span class="knob"></span></button>
           <button type="button" class="btn-test-sound" id="btn-test-sound-regie">▶ Tester le son</button>
-          <p class="sound-help">Mise en place le matin : ouvre l'écran joueurs sur la tablette et touche-le une fois pour armer le son. L'écran reste ensuite allumé tout seul (anti-veille) et le son reste armé toute la journée, sans plus y toucher : à chaque nouvel indice, le son de gare choisi par Jo retentit fort, une seule fois ; les indices ne sont plus lus à voix haute. Le toucher n'est à refaire que si la page a été fermée ou rechargée ; tant que le son n'est pas armé, l'écran joueurs affiche « Touchez l'écran une fois pour activer le son ».</p>
+          <p class="sound-help">Mise en place le matin : ouvre l'écran joueurs sur la tablette et touche-le une fois pour armer le son. L'écran reste ensuite allumé tout seul (anti-veille) et le son reste armé toute la journée, sans plus y toucher : à chaque nouvel indice, le son de gare choisi par Jo retentit fort, une seule fois ; les indices ne sont plus lus à voix haute. Le toucher n'est à refaire que si la page a été fermée ou rechargée ; tant que le son n'est pas armé, l'écran joueurs affiche « Touchez l'écran une fois pour activer le son ». En plus, quand il ne reste que 10 minutes, puis 5 minutes, l'écran joueurs passe en alerte : cadre rouge qui pulse, bandeau « Plus que 10 minutes » (puis 5), temps restant en très grand et en rouge, et un son d'alerte tendu joué une fois à chaque seuil — uniquement dans la salle, jamais côté régie.</p>
         </section>
 
         <section class="console-box" id="console-box" aria-label="Console du canal actif">
@@ -463,6 +502,10 @@
             <svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
             TOUCHEZ L'ÉCRAN UNE FOIS POUR ACTIVER LE SON
           </p>
+        </div>
+        <div class="warn-banner" id="warn-banner" hidden>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          <span id="warn-banner-text"></span>
         </div>
         <div class="player-fill" id="player-fill"></div>
         <div class="player-foot">
@@ -951,6 +994,54 @@
           try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* ignore */ }
         }
 
+        /* ===== Son « warning » de fin de partie (écran joueurs seulement) =====
+           Demandé par Jo pour mettre la pression aux joueurs : quand il ne
+           reste que 10 minutes, puis 5 minutes, un son d'alerte tendu retentit
+           une fois dans la salle. Rien à voir avec le jingle de gare des
+           indices : ici, un accord grave et dissonant (la 110 Hz + la♯
+           116,54 Hz, dont le battement tend l'oreille, doublé d'une
+           sous-fondamentale à 55 Hz), filtré bas comme un grondement de
+           tunnel, en trois impulsions d'environ 0,6 s espacées de 0,85 s
+           (durée totale ≈ 2,4 s), synthétisé en WebAudio — aucun fichier.
+           Il ne dépend QUE du temps restant : jamais aux heures des indices,
+           jamais côté régie. */
+        function warningBlast(t0, dur, dest) {
+          var parts = [
+            { freq: 110, type: "sawtooth", vol: 0.5 },
+            { freq: 116.54, type: "sawtooth", vol: 0.5 },
+            { freq: 55, type: "sine", vol: 0.7 },
+            { freq: 220, type: "triangle", vol: 0.16 }
+          ];
+          parts.forEach(function (p) {
+            var osc = audioCtx.createOscillator();
+            var gain = audioCtx.createGain();
+            osc.type = p.type;
+            osc.frequency.value = p.freq;
+            gain.gain.setValueAtTime(0.0001, t0);
+            gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, p.vol), t0 + 0.08);
+            gain.gain.setValueAtTime(Math.max(0.0002, p.vol), t0 + Math.max(0.09, dur - 0.18));
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+            osc.connect(gain); gain.connect(dest);
+            osc.start(t0); osc.stop(t0 + dur + 0.05);
+          });
+        }
+        function playWarningSound() {
+          primeAudio();
+          if (!audioCtx || audioCtx.state !== "running") return false;
+          try {
+            var master = audioCtx.createGain();
+            master.gain.value = 0.9;
+            var lp = audioCtx.createBiquadFilter();
+            lp.type = "lowpass";
+            lp.frequency.value = 520;
+            lp.Q.value = 1.2;
+            master.connect(lp); lp.connect(audioCtx.destination);
+            var t0 = audioCtx.currentTime + 0.03;
+            for (var i = 0; i < 3; i++) warningBlast(t0 + i * 0.85, 0.62, master);
+            return true;
+          } catch (e) { return false; }
+        }
+
         /* ================= Vue restaurée (session) ================= */
         var VIEW_KEY = "station-abandonnee-2:view";
         function loadStoredView() {
@@ -1041,9 +1132,11 @@
            indice est dû. Cette fonction ne tourne donc qu'en vue régie, et
            encore sans aucun son : seuls restent la vibration (appareils qui
            la gèrent) et les repères visuels côté régie (indice mis en avant,
-           cadre rouge « à envoyer »). Le seul son autorisé sur l'écran
-           joueurs reste le jingle de gare, au moment où un indice est
-           effectivement envoyé et s'affiche (voir watchPlayerAnnouncements). */
+           cadre rouge « à envoyer »). Sur l'écran joueurs, les seuls sons
+           autorisés sont le jingle de gare, au moment où un indice est
+           effectivement envoyé et s'affiche (voir watchPlayerAnnouncements),
+           et le warning de fin de partie, qui ne dépend que du temps restant
+           — 10 puis 5 minutes — jamais des indices (voir checkPlayerWarnings). */
         var fired = {};
         function checkAlerts() {
           if (view.kind === "joueurs") return; // écran joueurs : silence total aux heures des indices
@@ -1363,6 +1456,7 @@
         var playerRoot = $("player-root"), playerTeam = $("player-team"), playerTeamName = $("player-team-name");
         var playerCap = $("player-cap"), playerClock = $("player-clock"), playerBarFill = $("player-bar-fill");
         var touchPrompt = $("touch-prompt"), playerFill = $("player-fill");
+        var warnBanner = $("warn-banner"), warnBannerText = $("warn-banner-text");
         var announcedSeq = null, pendingChime = null, soundReady = false, playerChannelShown = null;
 
         function playerIdleText(ch, finished) {
@@ -1370,7 +1464,17 @@
           if (ch.status === "idle") return "EN ATTENTE DU DÉPART…";
           return "RESTEZ ATTENTIFS…";
         }
+        /* Garde anti-récursion : renderPlayer termine par tickPlayer, qui
+           rappelle renderPlayer quand aucun indice n'est affiché — sans cette
+           garde, les deux s'appelaient en boucle jusqu'à dépasser la pile
+           (« Maximum call stack size exceeded ») à chaque passage. */
+        var renderPlayerBusy = false;
         function renderPlayer(force) {
+          if (renderPlayerBusy) return;
+          renderPlayerBusy = true;
+          try { renderPlayerInner(force); } finally { renderPlayerBusy = false; }
+        }
+        function renderPlayerInner(force) {
           var ch = channels[view.channel];
           var team = teamOf(view.channel);
           var el = elapsedMs(ch);
@@ -1402,10 +1506,23 @@
           var el = elapsedMs(ch);
           var remaining = TOTAL_MS - el;
           var finished = ch.status !== "idle" && el >= TOTAL_MS;
+          /* Pression de fin de partie : dès 10 minutes restantes et jusqu'à
+             la fin, cadre rouge pulsant, bandeau d'alerte et temps restant en
+             très grand et en rouge ; tout s'intensifie à 5 minutes. */
+          var warnLevel = (ch.status !== "idle" && el >= ORANGE_MS && el < TOTAL_MS) ? (el >= RED_MS ? 2 : 1) : 0;
+          playerRoot.classList.toggle("warn-10", warnLevel === 1);
+          playerRoot.classList.toggle("warn-5", warnLevel === 2);
+          warnBanner.hidden = warnLevel === 0;
+          if (warnLevel) {
+            warnBannerText.textContent = warnLevel === 2
+              ? "PLUS QUE 5 MINUTES — LE DERNIER MÉTRO APPROCHE !"
+              : "PLUS QUE 10 MINUTES !";
+            warnBanner.classList.toggle("level5", warnLevel === 2);
+          }
           playerCap.textContent = finished ? "SERVICE TERMINÉ" : "TEMPS RESTANT";
           playerClock.textContent = fmtClock(remaining);
-          playerClock.style.color = zoneColor(zoneOf(el));
-          playerClock.style.textShadow = "0 0 26px " + zoneColor(zoneOf(el));
+          playerClock.style.color = warnLevel ? "#ef4444" : zoneColor(zoneOf(el));
+          playerClock.style.textShadow = "0 0 26px " + (warnLevel ? "#ef4444" : zoneColor(zoneOf(el)));
           playerClock.setAttribute("aria-label", "Temps restant " + fmtClock(remaining));
           playerBarFill.style.width = Math.min(100, el / TOTAL_MS * 100) + "%";
           touchPrompt.hidden = !(soundEnabled && !soundReady);
@@ -1430,6 +1547,39 @@
               }
             }
             renderPlayer(true);
+          }
+        }
+        /* Warning de fin de partie, écran joueurs uniquement : le son
+           d'alerte tendu part une seule fois quand le chrono de la partie en
+           cours sur ce canal atteint 50 minutes écoulées (il reste 10
+           minutes), puis une seule fois à 55 minutes (il reste 5 minutes).
+           À l'ouverture de l'écran ou au démarrage d'une partie, les seuils
+           déjà dépassés sont marqués comme joués : pas de son après coup.
+           Une remise à zéro (statut idle) réarme les deux seuils pour la
+           partie suivante. Côté régie, cette fonction n'est jamais appelée. */
+        var warnRunId = null, warnTenFired = false, warnFiveFired = false;
+        function checkPlayerWarnings() {
+          if (view.kind !== "joueurs") return;
+          var ch = channels[view.channel];
+          if (ch.status === "idle") {
+            warnRunId = null; warnTenFired = false; warnFiveFired = false;
+            return;
+          }
+          var el = elapsedMs(ch);
+          if (warnRunId !== ch.runId) {
+            warnRunId = ch.runId;
+            warnTenFired = el >= ORANGE_MS;
+            warnFiveFired = el >= RED_MS;
+            return;
+          }
+          if (ch.status !== "running") return;
+          if (el >= ORANGE_MS && !warnTenFired) {
+            warnTenFired = true;
+            if (soundEnabled) playWarningSound();
+          }
+          if (el >= RED_MS && !warnFiveFired) {
+            warnFiveFired = true;
+            if (soundEnabled) playWarningSound();
           }
         }
         /* Miroir de l'état audio réel (toutes les 500 ms) + reprise auto. */
@@ -1478,6 +1628,7 @@
             applyRemoteChannel(channel, remoteCache[channel], true);
           }
           announcedSeq = channels[channel].screenSeq;
+          warnRunId = null; // seuils du warning recalés sur le canal affiché
           playerChannelShown = channel;
           viewRegie.hidden = true;
           viewJoueurs.hidden = false;
@@ -1588,6 +1739,7 @@
             renderTrame(false);
           } else {
             watchPlayerAnnouncements();
+            checkPlayerWarnings();
             tickPlayer();
           }
         }, 250);
