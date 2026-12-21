@@ -503,6 +503,7 @@
         var firebaseReady = false;
         var remoteCache = {};        // channel -> dernier état reçu
         var remoteSeen = {};         // channel -> true après le 1er état reçu (pas de ding à l'ouverture)
+        var remoteUpdatedAt = {};    // channel -> updatedAt du dernier état appliqué (ordre fiable, même après rechargement de la régie)
 
         function publishChannel(channel) {
           if (!firebaseReady || !firebaseSetFn || !firebaseRefs[channel]) return;
@@ -533,8 +534,20 @@
           var ch = channels[channel];
           if (!ch) return;
           var remoteSeq = typeof data.screenSeq === "number" ? data.screenSeq : ch.screenSeq;
-          // Ignorer un état plus ancien que l'état local déjà affiché sur cet appareil.
-          if (remoteSeq < ch.screenSeq) return;
+          var upd = typeof data.updatedAt === "number" ? data.updatedAt : 0;
+          // Ordre des états : on se fie à updatedAt (horodatage de l'envoi), pas à
+          // screenSeq. screenSeq repart de 0 quand la régie est rechargée : le trier
+          // dessus faisait ignorer ici le démarrage du chrono (et les indices) tant
+          // que le compteur n'avait pas rattrapé sa valeur d'avant le rechargement —
+          // d'où un chrono qui ne « démarrait » qu'après plusieurs envois d'indices.
+          if (upd) {
+            if (remoteUpdatedAt[channel] && upd < remoteUpdatedAt[channel]) return;
+            remoteUpdatedAt[channel] = upd;
+          } else if (remoteSeq < ch.screenSeq) {
+            return;
+          }
+          var prevText = ch.currentText;
+          var prevSeq = ch.screenSeq;
           ch.currentText = typeof data.currentText === "string" ? data.currentText : "";
           ch.currentHintId = data.currentHintId != null ? data.currentHintId : null;
           ch.status = (data.status === "running" || data.status === "paused" || data.status === "idle") ? data.status : ch.status;
@@ -543,6 +556,14 @@
           if (typeof data.runId === "number") ch.runId = data.runId;
           if (data.sentIds && typeof data.sentIds === "object") ch.sentIds = data.sentIds;
           ch.screenSeq = remoteSeq;
+          // Si le compteur repart en arrière (régie rechargée) ou réutilise la même
+          // valeur pour un nouvel indice, recaler announcedSeq pour que l'annonce
+          // (ding + réaffichage) soit bien détectée par watchPlayerAnnouncements.
+          if (typeof announcedSeq !== "undefined" && announcedSeq !== null) {
+            if (remoteSeq < announcedSeq || (remoteSeq === announcedSeq && prevSeq === remoteSeq && data.currentText && data.currentText !== prevText)) {
+              announcedSeq = remoteSeq - 1;
+            }
+          }
           if (isInitial) {
             // Ouverture de l'écran : on affiche l'état en cours sans sonner.
             if (typeof announcedSeq !== "undefined") announcedSeq = remoteSeq;
@@ -582,6 +603,17 @@
                     try { handleRemoteSnapshot(t.channel, snapshot.val()); } catch (e) { /* ignore */ }
                   }, function () { /* erreur d'écoute : repli local */ });
                 });
+                // Republication ciblée : si la régie a démarré un chrono ou envoyé
+                // un indice avant que la connexion soit prête, cet envoi n'est jamais
+                // parti (publishChannel ignore tout tant que Firebase n'est pas prêt) ;
+                // on le renvoie maintenant pour que l'écran joueurs démarre aussitôt.
+                if (view.kind !== "joueurs") {
+                  var hasLocalState = TEAMS.some(function (t) {
+                    var c = channels[t.channel];
+                    return c.status !== "idle" || !!c.currentText || Object.keys(c.sentIds || {}).length > 0;
+                  });
+                  if (hasLocalState) publishAllChannels();
+                }
                 // Pas de publication automatique à la connexion : un rechargement
                 // de la régie ne doit pas effacer une partie déjà en cours côté joueurs.
                 // Si cet appareil est déjà en écran joueurs, appliquer l'état en cache.
