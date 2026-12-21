@@ -1,0 +1,1187 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Écran d'indices — Station Abandonnée</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800;900&family=Archivo+Narrow:wght@600;700&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+      :root {
+        color-scheme: dark;
+        --bg: #100d09;
+        --surface: #1d1811;
+        --surface-2: #282117;
+        --text: #f0e7d3;
+        --dim: #a99e86;
+        --border: #3a3222;
+        --accent: #f5a623;
+        --on-accent: #1a1305;
+        --team-green: #2fbf71;
+        --team-blue: #3e9bff;
+        --zone-orange: #f97316;
+        --zone-red: #ef4444;
+        --radius: 12px;
+        --font-signage: "Archivo", system-ui, sans-serif;
+        --font-narrow: "Archivo Narrow", "Archivo", system-ui, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-size: 16px;
+        line-height: 1.45;
+      }
+      button { font: inherit; cursor: pointer; }
+      input { font: inherit; }
+      button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+      button:disabled { opacity: .5; cursor: default; }
+      [hidden] { display: none !important; }
+
+      /* Mur carrelé de la station abandonnée, dessiné en dégradés. */
+      .tile-wall {
+        background-color: #14110b;
+        background-image:
+          linear-gradient(rgba(245, 166, 35, 0.05), rgba(0, 0, 0, 0.35)),
+          repeating-linear-gradient(0deg, transparent 0 46px, rgba(0, 0, 0, 0.55) 46px 49px),
+          repeating-linear-gradient(90deg, transparent 0 92px, rgba(0, 0, 0, 0.55) 92px 95px),
+          repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 46px, transparent 46px 92px);
+      }
+
+      @keyframes due-pulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        50% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.35); }
+      }
+      .due-pulse { animation: due-pulse 1.2s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) { .due-pulse { animation: none; } }
+
+      .wrap { max-width: 56rem; margin: 0 auto; padding: 16px 16px 40px; }
+      .icon { width: 20px; height: 20px; flex: none; }
+      .icon.sm { width: 16px; height: 16px; }
+
+      /* ---------- Cartes d'un coup d'œil ---------- */
+      .glance { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      @media (min-width: 640px) { .glance { grid-template-columns: 1fr 1fr 1fr; } }
+      .glance-card {
+        border: 2px solid var(--border); background: var(--surface);
+        border-radius: var(--radius); padding: 12px; text-align: left; color: var(--text);
+        min-height: 48px; width: 100%;
+      }
+      .glance-card.classique { grid-column: span 2; background: var(--surface-2); box-shadow: 0 0 18px rgba(245,166,35,.18); }
+      @media (min-width: 640px) { .glance-card.classique { grid-column: span 1; padding: 16px; } }
+      .badge {
+        display: inline-block; border-radius: 999px; padding: 2px 12px;
+        font-size: .72rem; font-weight: 800; letter-spacing: .14em; margin-bottom: 8px;
+      }
+      .badge.classique { background: var(--accent); color: var(--on-accent); }
+      .badge.verde { background: var(--team-green); color: #000; }
+      .badge.bleue { background: var(--team-blue); color: #000; }
+      .most-played { display: inline-block; margin-left: 8px; font-size: .75rem; font-weight: 700; color: var(--accent); vertical-align: top; }
+      .glance-clock { display: block; font-family: var(--font-signage); font-weight: 900; font-variant-numeric: tabular-nums; font-size: 1.9rem; line-height: 1.1; }
+      .glance-card.classique .glance-clock { font-size: 2.4rem; }
+      @media (min-width: 640px) { .glance-card.classique .glance-clock { font-size: 3rem; } }
+      .glance-status { display: block; margin-top: 2px; font-size: .78rem; color: var(--dim); }
+      .bar { display: block; height: 6px; border-radius: 999px; background: rgba(0,0,0,.5); overflow: hidden; margin-top: 8px; }
+      .bar > span { display: block; height: 100%; border-radius: 999px; transition: width .3s; }
+
+      .btn-challenge {
+        margin-top: 12px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+        background: var(--accent); color: var(--on-accent); border: 0; border-radius: var(--radius);
+        padding: 12px 16px; font-family: var(--font-signage); font-size: 1rem; font-weight: 800; letter-spacing: .02em;
+        min-height: 48px;
+      }
+      .notice { margin-top: 8px; font-size: .9rem; color: var(--zone-red); }
+
+      /* ---------- Section son ---------- */
+      .sound-box {
+        margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+        border: 1px solid var(--border); background: var(--surface);
+        border-radius: var(--radius); padding: 12px 16px;
+      }
+      .sound-box .sound-title { display: flex; align-items: center; gap: 8px; font-size: .95rem; font-weight: 700; }
+      .sound-box .sound-help { width: 100%; margin: 0; font-size: .78rem; color: var(--dim); }
+      .switch {
+        position: relative; width: 56px; height: 32px; flex: none; border-radius: 999px;
+        border: 1px solid var(--border); background: var(--surface-2); padding: 0;
+      }
+      .switch .knob {
+        position: absolute; top: 50%; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+        background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); transform: translateY(-50%);
+        transition: left .15s;
+      }
+      .switch[aria-checked="true"] { background: var(--accent); }
+      .switch[aria-checked="true"] .knob { left: 27px; }
+
+      /* ---------- Console du canal actif ---------- */
+      .console-box {
+        margin-top: 20px; border: 1px solid var(--border); background: var(--surface);
+        border-radius: var(--radius); padding: 16px;
+      }
+      .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .tab {
+        border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+        border-radius: 999px; padding: 8px 16px; font-size: .92rem; font-weight: 700; min-height: 40px;
+      }
+      .tab.on-classique { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+      .tab.on-verde { background: var(--team-green); color: #000; border-color: var(--team-green); }
+      .tab.on-bleue { background: var(--team-blue); color: #000; border-color: var(--team-blue); }
+      .btn-players {
+        margin-left: auto; display: flex; align-items: center; gap: 6px;
+        border: 1px solid var(--border); background: var(--surface-2); color: var(--dim);
+        border-radius: 999px; padding: 8px 12px; font-size: .9rem; min-height: 40px;
+      }
+      .chrono-row { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 24px; }
+      .chrono-label { margin: 0; font-size: .72rem; letter-spacing: .2em; color: var(--dim); }
+      .chrono-big { margin: 0; font-family: var(--font-signage); font-size: 3.8rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+      @media (min-width: 640px) { .chrono-big { font-size: 4.4rem; } }
+      .chrono-rest { padding-bottom: 8px; font-size: .92rem; color: var(--dim); margin: 0; }
+      .chrono-rest b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+      .progress-wrap { position: relative; margin-top: 12px; height: 16px; border-radius: 999px; background: rgba(0,0,0,.5); }
+      .progress-fill { height: 100%; border-radius: 999px; transition: width .3s; }
+      .tick { position: absolute; top: 50%; width: 3px; height: 10px; border-radius: 2px; transform: translateY(-50%); background: rgba(240,231,211,.55); }
+
+      .timer-btns { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+      .btn {
+        display: inline-flex; align-items: center; gap: 8px; border-radius: var(--radius);
+        padding: 10px 20px; font-weight: 700; min-height: 48px; border: 1px solid transparent;
+      }
+      .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+      .btn.ghost { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+      .btn.quiet { background: transparent; color: var(--dim); border-color: var(--border); }
+      .btn.danger { background: var(--zone-red); color: #fff; border-color: var(--zone-red); }
+
+      /* ---------- Prochain indice ---------- */
+      .spotlight { margin-top: 20px; border: 2px solid var(--accent); background: var(--surface-2); border-radius: var(--radius); padding: 16px; }
+      .spotlight .spot-label { margin: 0; font-size: .72rem; letter-spacing: .2em; color: var(--dim); }
+      .spotlight .spot-text { margin: 4px 0 0; font-size: 1.15rem; line-height: 1.35; font-weight: 600; }
+      .btn-big-send {
+        margin-top: 12px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+        border: 0; border-radius: var(--radius); padding: 16px;
+        font-family: var(--font-signage); font-size: 1.3rem; font-weight: 900; letter-spacing: .02em; color: #000;
+        min-height: 60px;
+      }
+      .spot-help { margin: 6px 0 0; text-align: center; font-size: .78rem; color: var(--dim); }
+      .all-sent { margin-top: 20px; border-radius: var(--radius); background: var(--surface-2); padding: 16px; font-size: .92rem; color: var(--dim); }
+
+      /* ---------- En ce moment / personnalisé ---------- */
+      .now-box { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 16px; }
+      .now-label { margin: 0; font-size: .72rem; letter-spacing: .2em; color: var(--dim); }
+      .now-row { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+      .now-text { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 1rem; font-weight: 500; }
+      .btn-clear {
+        display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border);
+        background: transparent; color: var(--dim); border-radius: 999px; padding: 6px 12px; font-size: .9rem; min-height: 36px;
+      }
+      .custom-form { margin-top: 12px; display: flex; gap: 8px; }
+      .custom-form input, .field {
+        flex: 1 1 auto; min-width: 0; border: 1px solid var(--border); background: var(--bg);
+        color: var(--text); border-radius: var(--radius); padding: 10px 12px; min-height: 48px;
+      }
+      .form-error { margin: 4px 0 0; font-size: .9rem; color: var(--zone-red); }
+
+      /* ---------- Trame ---------- */
+      .trame-head { margin-top: 28px; display: flex; align-items: center; gap: 12px; }
+      .trame-head h2 { margin: 0; font-family: var(--font-signage); font-size: 1.1rem; font-weight: 800; letter-spacing: .02em; }
+      .btn-edit-toggle {
+        margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex: none;
+        border: 1px solid var(--border); background: transparent; color: var(--dim);
+        border-radius: 999px; padding: 6px 12px; font-size: .9rem; min-height: 36px;
+      }
+      .trame-sub { margin: 4px 0 0; font-size: .9rem; color: var(--dim); }
+      .trame-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+      .trame-item { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 12px; }
+      .trame-item .row { display: flex; align-items: flex-start; gap: 12px; }
+      .hint-label {
+        flex: none; margin-top: 2px; border-radius: 999px; padding: 4px 10px;
+        font-size: .72rem; font-weight: 800; white-space: nowrap;
+        background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      }
+      .hint-label.sent { border: 0; color: #000; }
+      .hint-body { flex: 1 1 auto; min-width: 0; margin: 0; line-height: 1.4; }
+      .hint-flag { display: block; margin-top: 2px; font-size: .75rem; font-weight: 700; }
+      .hint-actions { flex: none; display: flex; gap: 6px; }
+      .round-btn {
+        width: 40px; height: 40px; min-height: 40px; border-radius: 50%; padding: 0;
+        display: flex; align-items: center; justify-content: center; border: 1px solid var(--border);
+        background: transparent; color: var(--dim);
+      }
+      .round-btn.send { border: 0; color: #000; }
+      .edit-form { display: flex; flex-direction: column; gap: 8px; }
+      .edit-form .row2 { display: flex; gap: 8px; }
+      .edit-form input {
+        border: 1px solid var(--border); background: var(--bg); color: var(--text);
+        border-radius: 8px; padding: 6px 8px; min-height: 40px;
+      }
+      .edit-form .w-min { width: 84px; flex: none; }
+      .edit-form .w-lab { width: 118px; flex: none; }
+      .edit-form .grow { flex: 1 1 auto; min-width: 0; width: 100%; }
+      .mini-btn { border-radius: 8px; padding: 6px 12px; font-size: .9rem; min-height: 40px; border: 1px solid var(--border); background: transparent; color: var(--dim); }
+      .mini-btn.save { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+      .add-form { margin-top: 12px; border: 1px dashed var(--border); background: var(--surface); border-radius: var(--radius); padding: 12px; }
+      .add-form .add-title { margin: 0 0 8px; display: flex; align-items: center; gap: 6px; font-size: .92rem; font-weight: 700; }
+      .add-form .row2 { display: flex; gap: 8px; }
+      .add-form input { border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 8px; padding: 8px; min-height: 44px; }
+      .add-form .w-min { width: 84px; flex: none; }
+      .add-form .grow { flex: 1 1 auto; min-width: 0; }
+      .add-form .btn-add { flex: none; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 8px; padding: 8px 16px; font-weight: 700; min-height: 44px; }
+
+      /* ---------- Historique ---------- */
+      .log-title { margin: 28px 0 0; font-family: var(--font-signage); font-size: 1rem; font-weight: 800; }
+      .log-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+      .log-list li { display: flex; align-items: baseline; gap: 12px; background: var(--surface); border-radius: 8px; padding: 8px 12px; font-size: .92rem; }
+      .log-list time { flex: none; font-size: .75rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+      /* ---------- Écran joueurs ---------- */
+      .player {
+        min-height: 100vh; min-height: 100dvh; width: 100%;
+        display: flex; flex-direction: column; padding: 12px 16px calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      @media (min-width: 640px) { .player { padding-left: 32px; padding-right: 32px; } }
+      @media (min-width: 1024px) { .player { padding-left: 48px; padding-right: 48px; } }
+      .station-sign {
+        margin-top: 12px; width: 100%; border: 4px solid var(--accent); border-radius: 6px;
+        background: rgba(0,0,0,.55); box-shadow: 0 0 32px rgba(245,166,35,.25);
+        padding: 8px 16px; text-align: center;
+      }
+      .station-sign p {
+        margin: 0; font-family: var(--font-signage); font-weight: 900; letter-spacing: .18em;
+        color: var(--accent); text-shadow: 0 0 18px rgba(245,166,35,.55);
+        font-size: 1.5rem;
+      }
+      @media (min-width: 640px) { .station-sign p { font-size: 2.2rem; } }
+      @media (min-width: 1024px) { .station-sign p { font-size: 3rem; } }
+      .player-team { margin-top: 8px; text-align: center; }
+      .player-team span {
+        display: inline-block; border-radius: 999px; padding: 4px 16px;
+        font-family: var(--font-signage); font-size: .9rem; font-weight: 800; letter-spacing: .22em; color: #000;
+      }
+      @media (min-width: 640px) { .player-team span { font-size: 1.1rem; } }
+      .player-count { margin-top: 12px; text-align: center; }
+      .player-count .cap { margin: 0; font-family: var(--font-narrow); font-size: .78rem; letter-spacing: .35em; color: var(--dim); }
+      @media (min-width: 640px) { .player-count .cap { font-size: .9rem; } }
+      .player-clock {
+        margin: 0; font-family: var(--font-signage); font-weight: 900; line-height: 1;
+        font-variant-numeric: tabular-nums; font-size: 13vw;
+      }
+      @media (min-width: 640px) { .player-clock { font-size: 6rem; } }
+      @media (min-width: 1024px) { .player-clock { font-size: 8rem; } }
+      .player-bar { margin: 8px auto 0; height: 8px; width: 100%; border-radius: 999px; background: rgba(0,0,0,.6); overflow: hidden; }
+      .player-bar > span { display: block; height: 100%; border-radius: 999px; transition: width .3s; }
+      .touch-prompt {
+        margin: 8px 0 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+        font-family: var(--font-narrow); font-size: .9rem; letter-spacing: .2em; color: var(--accent); text-align: center;
+      }
+      @media (min-width: 640px) { .touch-prompt { font-size: 1rem; } }
+      .player-fill { flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch; justify-content: center; padding: 12px 0; }
+      .hint-panel {
+        width: 100%; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; text-align: center;
+        border: 2px solid var(--border); border-radius: 6px; background: rgba(0,0,0,.7);
+        padding: 16px 20px;
+      }
+      @media (min-width: 640px) { .hint-panel { padding: 24px 40px; } }
+      .hint-panel .panel-cap {
+        margin: 0 0 8px; display: flex; align-items: center; justify-content: center; gap: 8px;
+        font-family: var(--font-narrow); font-size: .72rem; letter-spacing: .35em; color: var(--accent);
+      }
+      @media (min-width: 640px) { .hint-panel .panel-cap { font-size: .9rem; } }
+      .hint-panel .panel-text { margin: 0; font-family: var(--font-signage); font-weight: 700; line-height: 1.3; color: var(--text); font-size: 1.7rem; }
+      .hint-panel .panel-text.mid { font-size: 1.4rem; }
+      .hint-panel .panel-text.long { font-size: 1.15rem; }
+      @media (min-width: 640px) {
+        .hint-panel .panel-text { font-size: 2.6rem; }
+        .hint-panel .panel-text.mid { font-size: 2.2rem; }
+        .hint-panel .panel-text.long { font-size: 1.8rem; }
+      }
+      @media (min-width: 1024px) {
+        .hint-panel .panel-text { font-size: 3.2rem; }
+        .hint-panel .panel-text.mid { font-size: 2.6rem; }
+        .hint-panel .panel-text.long { font-size: 2.1rem; }
+      }
+      .player-idle {
+        align-self: center; margin: 0; text-align: center;
+        font-family: var(--font-narrow); font-size: 1.25rem; letter-spacing: .25em; color: var(--dim);
+      }
+      @media (min-width: 640px) { .player-idle { font-size: 1.6rem; } }
+      @media (min-width: 1024px) { .player-idle { font-size: 1.9rem; } }
+      .player-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+      .gm-link {
+        background: none; border: 0; color: rgba(169,158,134,.55); font-size: .8rem;
+        padding: 10px 8px; min-height: 40px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ================= RÉGIE ================= -->
+    <div id="view-regie">
+      <main class="wrap">
+        <section aria-label="Les équipes et le mode classique">
+          <div class="glance" id="glance"></div>
+          <button type="button" class="btn-challenge" id="btn-challenge" hidden></button>
+          <p class="notice" id="notice" role="status" hidden></p>
+        </section>
+
+        <section class="sound-box" aria-label="Son des écrans joueurs">
+          <span class="sound-title">
+            <svg class="icon" id="sound-icon-on" viewBox="0 0 24 24" fill="none" stroke="#f5a623" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <svg class="icon" id="sound-icon-off" viewBox="0 0 24 24" fill="none" stroke="#a99e86" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M11 5 6 9H2v6h4l5 4V5Z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+            Son des écrans joueurs
+          </span>
+          <button type="button" class="switch" id="sound-switch" role="switch" aria-checked="true" aria-label="Activer ou couper le son des écrans joueurs"><span class="knob"></span></button>
+          <p class="sound-help">Mise en place le matin : ouvre l'écran joueurs sur la tablette et touche-le une fois pour armer le son. L'écran reste ensuite allumé tout seul (anti-veille) et le son reste armé toute la journée, sans plus y toucher : à chaque indice, seul un « ding » d'annonce façon gare retentit — les indices ne sont plus lus à voix haute. Le toucher n'est à refaire que si la page a été fermée ou rechargée ; tant que le son n'est pas armé, l'écran joueurs affiche « Touchez l'écran une fois pour activer le son ».</p>
+        </section>
+
+        <section class="console-box" id="console-box" aria-label="Console du canal actif">
+          <div class="tabs" role="tablist" aria-label="Choisir le canal" id="tabs"></div>
+          <div class="chrono-row">
+            <div>
+              <p class="chrono-label">CHRONOMÈTRE</p>
+              <p class="chrono-big" id="chrono-big">00:00</p>
+            </div>
+            <p class="chrono-rest" id="chrono-rest"></p>
+          </div>
+          <div class="progress-wrap" id="progress-wrap" role="img" aria-label="Progression de la session avec les repères des indices">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <div class="timer-btns" id="timer-btns"></div>
+          <div id="spotlight-zone"></div>
+          <div class="now-box">
+            <p class="now-label" id="now-label">EN CE MOMENT SUR L'ÉCRAN</p>
+            <div class="now-row">
+              <p class="now-text" id="now-text">Aucun indice affiché.</p>
+              <button type="button" class="btn-clear" id="btn-clear" hidden>
+                <svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+                Effacer l'écran
+              </button>
+            </div>
+            <form class="custom-form" id="custom-form">
+              <input type="text" id="custom-input" placeholder="Indice personnalisé…" autocomplete="off" />
+              <button type="submit" class="btn primary" id="btn-custom-send">
+                <svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+                Envoyer
+              </button>
+            </form>
+            <p class="form-error" id="custom-error" role="alert" hidden></p>
+          </div>
+        </section>
+
+        <section aria-label="Trame des indices">
+          <div class="trame-head">
+            <h2 id="trame-title">Trame — Station Abandonnée (23 indices)</h2>
+            <button type="button" class="btn-edit-toggle" id="btn-edit-toggle" aria-pressed="false">
+              <svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+              <span id="edit-toggle-label">Modifier la trame</span>
+            </button>
+          </div>
+          <p class="trame-sub" id="trame-sub"></p>
+          <ol class="trame-list" id="trame-list"></ol>
+          <div id="add-zone"></div>
+        </section>
+
+        <section id="log-zone" aria-label="Historique des envois" hidden>
+          <h2 class="log-title" id="log-title"></h2>
+          <ul class="log-list" id="log-list"></ul>
+        </section>
+      </main>
+    </div>
+
+    <!-- ================= ÉCRAN JOUEURS (affichage seul) ================= -->
+    <div id="view-joueurs" hidden>
+      <div class="player tile-wall" id="player-root">
+        <div class="station-sign"><p>STATION ABANDONNÉE</p></div>
+        <div class="player-team" id="player-team" hidden><span id="player-team-name"></span></div>
+        <div class="player-count">
+          <p class="cap" id="player-cap">TEMPS RESTANT</p>
+          <p class="player-clock" id="player-clock">60:00</p>
+          <div class="player-bar"><span id="player-bar-fill"></span></div>
+          <p class="touch-prompt" id="touch-prompt" hidden>
+            <svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            TOUCHEZ L'ÉCRAN UNE FOIS POUR ACTIVER LE SON
+          </p>
+        </div>
+        <div class="player-fill" id="player-fill"></div>
+        <div class="player-foot">
+          <button type="button" class="gm-link" id="btn-back-regie">← Régie</button>
+          <button type="button" class="gm-link" id="btn-fullscreen">Plein écran</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ================= Constantes (celles de l'outil validé) ================= */
+        var TOTAL_MS = 60 * 60 * 1000;
+        var ORANGE_MS = 50 * 60 * 1000;
+        var RED_MS = 55 * 60 * 1000;
+
+        var TEAMS = [
+          { channel: 3, name: "Classique", color: null, css: "classique", pourLabel: "le mode Classique" },
+          { channel: 1, name: "Équipe verte", color: "#2fbf71", css: "verde", pourLabel: "Équipe verte" },
+          { channel: 2, name: "Équipe bleue", color: "#3e9bff", css: "bleue", pourLabel: "Équipe bleue" }
+        ];
+        function teamOf(channel) {
+          for (var i = 0; i < TEAMS.length; i++) if (TEAMS[i].channel === channel) return TEAMS[i];
+          return TEAMS[1];
+        }
+        function colorOf(team) { return team.color || "#f5a623"; }
+
+        /* Trame : les 23 indices de la fiche Station Abandonnée, mot pour mot. */
+        var hints = [
+          { id: 1, minute: 5, label: "5 min", text: "Examinez bien les deux panneaux graffiti. Un mot semble différent." },
+          { id: 2, minute: 8, label: "8 min", text: "Trouvez la ligne mathématique correspondant à ce mot." },
+          { id: 3, minute: 12, label: "12 min", text: "Concentrez-vous sur l’énigme équipage." },
+          { id: 4, minute: 15, label: "15 min", text: "L’aimant est à placer à la rencontre des deux directions indiquées sur la boussole." },
+          { id: 5, minute: 16, label: "16–17 min", text: "Cherchez le point zéro au centre de la grille puis placez l’aimant en fonction des directions Nord Ouest Sud Est." },
+          { id: 6, minute: 19, label: "19 min", text: "Un indice pour l’ordre est à côté des boussoles." },
+          { id: 7, minute: 24, label: "24 min", text: "Intéressez-vous aux formes géométriques sur les murs." },
+          { id: 8, minute: 26, label: "26 min", text: "Uniquement les formes géométriques et pas les carrés avec les numéros." },
+          { id: 9, minute: 28, label: "28 min", text: "Seule l’observation de ces formes géométriques vous donnera des chiffres pour ouvrir le cadenas." },
+          { id: 10, minute: 30, label: "30 min", text: "Avez-vous retourné cette fiche de couleur ?" },
+          { id: 11, minute: 32, label: "32 min", text: "La fiche se tient points en haut, flèches en bas." },
+          { id: 12, minute: 35, label: "35 min", text: "Vous avez bien trouvé comment utiliser ces points ; mais comment lire ces flèches en restant sur le même numéro ?" },
+          { id: 13, minute: 37, label: "37 min", text: "N’hésitez pas à prendre l’aimant en main." },
+          { id: 14, minute: 38, label: "38 min", text: "À quoi est accroché cet aimant ?" },
+          { id: 15, minute: 42, label: "42 min", text: "Identifiez les initiales des villes soulignées." },
+          { id: 16, minute: 44, label: "44 min", text: "Vous avez les bonnes lettres, mais pas le bon ordre." },
+          { id: 17, minute: 46, label: "46 min", text: "Mettez ces lettres en fonction de leur distance par rapport au point 0. La première lettre est donc Paris." },
+          { id: 18, minute: 48, label: "48 min", text: "La fiche avec le système solaire ne cache pas que des planètes. Observez-la bien." },
+          { id: 19, minute: 51, label: "51 min", text: "Me Voici… « Mercure », « Vénus »…" },
+          { id: 20, minute: 54, label: "54 min", text: "Avez-vous cinq lettres soulignées ? Si oui, vous pouvez reconstituer ce puzzle." },
+          { id: 21, minute: 55, label: "55 min", text: "Avez-vous remarqué qu’un chiffre est dissimulé dans chaque case soulignée sur le tableau modèle ? Je vous conseille de noter sur l’ardoise l’association lettres chiffres." },
+          { id: 22, minute: 58, label: "58 min", text: "Attention à l’effet miroir." },
+          { id: 23, minute: 59, label: "59 min", text: "CHALLENGE. N’oubliez pas de valider avec la touche dièse." }
+        ];
+        var nextHintId = 24;
+
+        function makeChannel() {
+          return {
+            status: "idle",           // idle | running | paused
+            startedAt: 0,             // Date.now() au (re)démarrage
+            accumulated: 0,           // ms déjà écoulées avant le segment courant
+            runId: 0,
+            currentText: "",
+            screenSeq: 0,
+            sentIds: {},              // hintId -> true
+            log: []                   // {text, at} plus récent d'abord
+          };
+        }
+        var channels = { 3: makeChannel(), 1: makeChannel(), 2: makeChannel() };
+        var soundEnabled = true;
+        var active = 3;               // Classique par défaut : le plus souvent joué
+        var view = { kind: "regie" }; // ou { kind: "joueurs", channel }
+        var editMode = false;
+        var editingId = null;
+        var confirmResetFor = null;
+
+        /* ================= Helpers ================= */
+        function $(id) { return document.getElementById(id); }
+        function fmtClock(ms) {
+          var clamped = Math.min(TOTAL_MS, Math.max(0, ms));
+          var total = Math.floor(clamped / 1000);
+          var m = Math.floor(total / 60), s = total % 60;
+          return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+        }
+        function elapsedMs(ch) {
+          var ms = ch.accumulated;
+          if (ch.status === "running") ms += Math.max(0, Date.now() - ch.startedAt);
+          return Math.min(ms, TOTAL_MS);
+        }
+        function zoneOf(el) { return el >= RED_MS ? "red" : el >= ORANGE_MS ? "orange" : "normal"; }
+        function zoneColor(zone) { return zone === "red" ? "#ef4444" : zone === "orange" ? "#f97316" : "#f5a623"; }
+        function sortedHints() {
+          return hints.slice().sort(function (a, b) { return a.minute - b.minute || a.id - b.id; });
+        }
+        function nextHint(ch, el) {
+          var unsent = sortedHints().filter(function (h) { return !ch.sentIds[h.id]; });
+          if (!unsent.length) return null;
+          var first = unsent[0];
+          return { hint: first, due: first.minute * 60000 <= el };
+        }
+        function esc(s) {
+          return String(s).replace(/[&<>"']/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+          });
+        }
+        var ICON_SEND = '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>';
+        var ICON_CHECK = '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+        var ICON_PENCIL = '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>';
+        var ICON_TRASH = '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+        var ICON_PLAY = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
+        var ICON_PAUSE = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>';
+        var ICON_RESET = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
+        var ICON_FLAG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>';
+        var ICON_MAX = '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
+
+        /* ================= Son : ding seul, jamais de voix ================= */
+        var audioCtx = null;
+        function primeAudio() {
+          try {
+            var Ctor = window.AudioContext || window.webkitAudioContext;
+            if (!Ctor) return;
+            if (!audioCtx) audioCtx = new Ctor();
+            if (audioCtx.state === "suspended") { var p = audioCtx.resume(); if (p && p.catch) p.catch(function () {}); }
+          } catch (e) { /* pas d'audio : l'alerte visuelle reste */ }
+        }
+        function audioRunning() { return audioCtx != null && audioCtx.state === "running"; }
+        function tone(freq, t0, dur, vol) {
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(t0); osc.stop(t0 + dur + 0.05);
+        }
+        /* Carillon d'annonce de gare : deux tons doux, « ding-dong ». */
+        function playStationDing() {
+          primeAudio();
+          if (!audioCtx || audioCtx.state !== "running") return false;
+          try {
+            tone(659.25, audioCtx.currentTime, 0.55, 0.3);
+            tone(523.25, audioCtx.currentTime + 0.28, 0.55, 0.3);
+            return true;
+          } catch (e) { return false; }
+        }
+        function beep(freq, durMs, times) {
+          if (!audioCtx || audioCtx.state !== "running") return;
+          try {
+            for (var i = 0; i < (times || 1); i++) {
+              tone(freq, audioCtx.currentTime + i * (durMs / 1000 + 0.12), durMs / 1000, 0.25);
+            }
+          } catch (e) { /* best-effort */ }
+        }
+        function vibrate(pattern) {
+          try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* ignore */ }
+        }
+
+        /* ================= Vue restaurée (session) ================= */
+        var VIEW_KEY = "station-abandonnee-2:view";
+        function loadStoredView() {
+          try {
+            var raw = window.sessionStorage.getItem(VIEW_KEY);
+            if (!raw) return;
+            var p = JSON.parse(raw);
+            if (p && p.kind === "joueurs" && (p.channel === 1 || p.channel === 2 || p.channel === 3)) {
+              view = { kind: "joueurs", channel: p.channel };
+            }
+          } catch (e) { /* stockage indisponible : on reste en régie */ }
+        }
+        function storeView() {
+          try { window.sessionStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (e) { /* best-effort */ }
+        }
+        loadStoredView();
+
+        /* ================= Actions chronomètre ================= */
+        function startTimer(channel) {
+          var ch = channels[channel];
+          if (ch.status === "running") return;
+          if (elapsedMs(ch) >= TOTAL_MS) { ch.accumulated = 0; }
+          if (ch.status === "idle") { ch.runId += 1; }
+          ch.startedAt = Date.now();
+          ch.status = "running";
+        }
+        function pauseTimer(channel) {
+          var ch = channels[channel];
+          if (ch.status !== "running") return;
+          ch.accumulated = elapsedMs(ch);
+          ch.status = "paused";
+        }
+        function resetTimer(channel) {
+          var ch = channels[channel];
+          ch.status = "idle";
+          ch.accumulated = 0;
+          ch.startedAt = 0;
+          ch.currentText = "";
+          ch.sentIds = {};
+          ch.log = [];
+          ch.screenSeq += 1;
+        }
+        function startChallenge() {
+          primeAudio();
+          startTimer(1);
+          startTimer(2);
+          renderAll();
+        }
+
+        /* ================= Actions indices ================= */
+        function pushToScreen(channel, text, hintId) {
+          var ch = channels[channel];
+          ch.currentText = text;
+          ch.screenSeq += 1;
+          if (hintId != null) ch.sentIds[hintId] = true;
+          ch.log.unshift({ text: text, at: Date.now() });
+          if (ch.log.length > 60) ch.log.pop();
+        }
+        function sendHint(channel, hintId) {
+          var h = null;
+          for (var i = 0; i < hints.length; i++) if (hints[i].id === hintId) h = hints[i];
+          if (!h) return;
+          pushToScreen(channel, h.text, h.id);
+          renderAll();
+        }
+
+        /* ================= Alertes régie (pré-alerte + repère) ================= */
+        var fired = {};
+        function checkAlerts() {
+          TEAMS.forEach(function (t) {
+            var ch = channels[t.channel];
+            if (ch.status !== "running") return;
+            var el = elapsedMs(ch);
+            sortedHints().forEach(function (h) {
+              if (ch.sentIds[h.id]) return;
+              var due = h.minute * 60000;
+              var preKey = t.channel + ":" + ch.runId + ":" + h.id + ":pre";
+              var dueKey = t.channel + ":" + ch.runId + ":" + h.id + ":due";
+              if (el >= due - 60000 && el < due && !fired[preKey]) {
+                fired[preKey] = true;
+                beep(660, 130, 1);
+                vibrate(150);
+              }
+              if (el >= due && !fired[dueKey]) {
+                fired[dueKey] = true;
+                beep(880, 220, 2);
+                vibrate([200, 100, 200]);
+              }
+            });
+          });
+        }
+
+        /* ================= RÉGIE — rendu ================= */
+        var glanceEl = $("glance"), btnChallenge = $("btn-challenge"), noticeEl = $("notice");
+        var tabsEl = $("tabs"), chronoBig = $("chrono-big"), chronoRest = $("chrono-rest");
+        var progressWrap = $("progress-wrap"), progressFill = $("progress-fill");
+        var timerBtns = $("timer-btns"), spotlightZone = $("spotlight-zone");
+        var nowLabel = $("now-label"), nowText = $("now-text"), btnClear = $("btn-clear");
+        var customForm = $("custom-form"), customInput = $("custom-input"), customError = $("custom-error");
+        var trameTitle = $("trame-title"), trameSub = $("trame-sub"), trameList = $("trame-list"), addZone = $("add-zone");
+        var logZone = $("log-zone"), logTitle = $("log-title"), logList = $("log-list");
+        var soundSwitch = $("sound-switch"), soundOn = $("sound-icon-on"), soundOff = $("sound-icon-off");
+        var lastSpotKey = "__init__", lastTrameKey = "__init__", lastLogKey = "__init__", lastGlanceKey = "__init__", lastTabsKey = "__init__", lastBtnsKey = "__init__";
+
+        function glanceHTML() {
+          var html = "";
+          TEAMS.forEach(function (t) {
+            var ch = channels[t.channel];
+            var el = elapsedMs(ch);
+            var nx = nextHint(ch, el);
+            var status = ch.status === "running" ? "En cours" : ch.status === "paused" ? "En pause" : "Pas encore partie";
+            var nextTxt = nx ? " · prochain indice : " + nx.hint.label + (nx.due ? " (à envoyer !)" : "") : " · trame terminée";
+            html += '<button type="button" class="glance-card ' + t.css + '" data-glance="' + t.channel + '" aria-pressed="' + (active === t.channel) + '" style="border-color:' + (active === t.channel ? colorOf(t) : (t.channel === 3 ? "#f5a623" : "#3a3222")) + '">'
+              + '<span class="badge ' + t.css + '">' + esc(t.name.toUpperCase()) + "</span>"
+              + (t.channel === 3 ? '<span class="most-played">Le plus souvent joué</span>' : "")
+              + '<span class="glance-clock" data-clock="' + t.channel + '" style="color:' + zoneColor(zoneOf(el)) + '">' + fmtClock(el) + "</span>"
+              + '<span class="glance-status">' + status + esc(nextTxt) + "</span>"
+              + '<span class="bar"><span data-bar="' + t.channel + '" style="width:' + Math.min(100, el / TOTAL_MS * 100) + "%;background:" + colorOf(t) + '"></span></span>'
+              + "</button>";
+          });
+          return html;
+        }
+        function renderGlance(force) {
+          var key = TEAMS.map(function (t) {
+            var ch = channels[t.channel];
+            var nx = nextHint(ch, elapsedMs(ch));
+            return t.channel + ":" + ch.status + ":" + (nx ? nx.hint.id + (nx.due ? "d" : "") : "-") + ":" + (active === t.channel);
+          }).join("|");
+          if (!force && key === lastGlanceKey) { tickClocks(); return; }
+          lastGlanceKey = key;
+          glanceEl.innerHTML = glanceHTML();
+          var anyTeamIdle = channels[1].status === "idle" || channels[2].status === "idle";
+          btnChallenge.hidden = !anyTeamIdle;
+          if (anyTeamIdle) btnChallenge.innerHTML = ICON_FLAG + " Départ challenge — démarrer les deux équipes";
+        }
+        function renderTabs() {
+          var key = String(active);
+          if (key === lastTabsKey) return;
+          lastTabsKey = key;
+          var html = "";
+          TEAMS.forEach(function (t) {
+            html += '<button type="button" role="tab" class="tab' + (active === t.channel ? " on-" + t.css : "") + '" data-tab="' + t.channel + '" aria-selected="' + (active === t.channel) + '">' + esc(t.name) + "</button>";
+          });
+          html += '<button type="button" class="btn-players" id="btn-show-player">' + ICON_MAX + " Écran joueurs (plein écran)</button>";
+          tabsEl.innerHTML = html;
+          $("btn-show-player").addEventListener("click", function () { showPlayer(active); });
+        }
+        function renderTimerBtns() {
+          var ch = channels[active];
+          var key = ch.status + ":" + (confirmResetFor === active) + ":" + active;
+          if (key === lastBtnsKey) return;
+          lastBtnsKey = key;
+          var html = "";
+          if (ch.status !== "running") {
+            html += '<button type="button" class="btn primary" id="btn-start">' + ICON_PLAY + (ch.status === "paused" ? "Reprendre" : "Démarrer") + "</button>";
+          } else {
+            html += '<button type="button" class="btn ghost" id="btn-pause">' + ICON_PAUSE + "Pause</button>";
+          }
+          if (confirmResetFor === active) {
+            html += '<button type="button" class="btn danger" id="btn-reset-confirm">' + ICON_RESET + "Confirmer la remise à zéro</button>";
+            html += '<button type="button" class="btn quiet" id="btn-reset-cancel">Annuler</button>';
+          } else {
+            html += '<button type="button" class="btn quiet" id="btn-reset-ask">' + ICON_RESET + "Réinitialiser</button>";
+          }
+          timerBtns.innerHTML = html;
+          var b;
+          if ((b = $("btn-start"))) b.addEventListener("click", function () { primeAudio(); startTimer(active); renderAll(); });
+          if ((b = $("btn-pause"))) b.addEventListener("click", function () { pauseTimer(active); renderAll(); });
+          if ((b = $("btn-reset-ask"))) b.addEventListener("click", function () { confirmResetFor = active; renderAll(); });
+          if ((b = $("btn-reset-cancel"))) b.addEventListener("click", function () { confirmResetFor = null; renderAll(); });
+          if ((b = $("btn-reset-confirm"))) b.addEventListener("click", function () { resetTimer(active); confirmResetFor = null; renderAll(); });
+        }
+        function renderSpotlight(force) {
+          var ch = channels[active];
+          var team = teamOf(active);
+          var el = elapsedMs(ch);
+          var up = nextHint(ch, el);
+          var key = active + ":" + (up ? up.hint.id + ":" + up.due : "none") + ":" + Object.keys(ch.sentIds).length;
+          if (!force && key === lastSpotKey) return;
+          lastSpotKey = key;
+          if (!up) {
+            spotlightZone.innerHTML = '<div class="all-sent">Tous les indices de la trame ont été envoyés pour ' + esc(team.pourLabel) + ".</div>";
+            return;
+          }
+          var col = colorOf(team);
+          spotlightZone.innerHTML =
+            '<div class="spotlight' + (up.due ? " due-pulse" : "") + '" style="border-color:' + (up.due ? "#ef4444" : col) + '">'
+            + '<p class="spot-label">' + (up.due ? "INDICE À ENVOYER MAINTENANT — REPÈRE " : "PROCHAIN INDICE — REPÈRE ") + esc(up.hint.label.toUpperCase()) + "</p>"
+            + '<p class="spot-text">' + esc(up.hint.text) + "</p>"
+            + '<button type="button" class="btn-big-send" id="btn-big-send" style="background:' + col + '">' + ICON_SEND.replace('class="icon sm"', 'class="icon"') + " Indice envoyé</button>"
+            + '<p class="spot-help">' + (team.color ? "Envoie cet indice sur l'écran de " + esc(team.name) + " et le marque comme envoyé." : "Envoie cet indice sur l'écran joueurs et le marque comme envoyé.") + "</p>"
+            + "</div>";
+          $("btn-big-send").addEventListener("click", function () { sendHint(active, up.hint.id); });
+        }
+        function renderNow() {
+          var ch = channels[active];
+          var team = teamOf(active);
+          nowLabel.textContent = team.color ? "EN CE MOMENT SUR L'ÉCRAN — " + team.name.toUpperCase() : "EN CE MOMENT SUR L'ÉCRAN";
+          nowText.textContent = ch.currentText ? ch.currentText : "Aucun indice affiché.";
+          btnClear.hidden = !ch.currentText;
+          customInput.setAttribute("aria-label", "Indice personnalisé pour " + team.pourLabel);
+        }
+        function renderTrame(force) {
+          var ch = channels[active];
+          var team = teamOf(active);
+          var up = nextHint(ch, elapsedMs(ch));
+          var key = active + ":" + editMode + ":" + editingId + ":" + hints.map(function (h) { return h.id + "," + h.minute + "," + h.label + "," + h.text; }).join(";") + ":" + Object.keys(ch.sentIds).sort().join(",") + ":" + (up ? up.hint.id + ":" + up.due : "-");
+          if (!force && key === lastTrameKey) return;
+          lastTrameKey = key;
+          var list = sortedHints();
+          trameTitle.textContent = "Trame — Station Abandonnée (" + list.length + " indices)";
+          trameSub.textContent = "État pour " + team.pourLabel + ". Touche « Envoyer » pour afficher un indice sur son écran, ou la coche pour le marquer envoyé sans l'afficher.";
+          var col = colorOf(team);
+          var html = "";
+          list.forEach(function (h) {
+            var sent = !!ch.sentIds[h.id];
+            var isNext = up && up.hint.id === h.id;
+            var border = isNext ? (up.due ? "#ef4444" : col) : "#3a3222";
+            html += '<li class="trame-item" style="border-color:' + border + ";opacity:" + (sent && !isNext ? "0.62" : "1") + '">';
+            if (editingId === h.id) {
+              html += '<form class="edit-form" data-edit-form="' + h.id + '">'
+                + '<div class="row2"><input type="number" min="0" max="60" class="w-min" data-edit-minute value="' + h.minute + '" aria-label="Minute du repère" />'
+                + '<input type="text" class="w-lab" data-edit-label value="' + esc(h.label) + '" aria-label="Libellé du repère" /></div>'
+                + '<input type="text" class="grow" data-edit-text value="' + esc(h.text) + '" aria-label="Texte de l’indice" />'
+                + '<div class="row2"><button type="submit" class="mini-btn save">Enregistrer</button><button type="button" class="mini-btn" data-edit-cancel>Annuler</button></div>'
+                + '<p class="form-error" data-edit-error hidden></p></form>';
+            } else {
+              html += '<div class="row">'
+                + '<span class="hint-label' + (sent ? " sent" : "") + '"' + (sent ? ' style="background:' + col + '"' : "") + ">" + esc(h.label) + "</span>"
+                + '<p class="hint-body">' + esc(h.text)
+                + (isNext ? '<span class="hint-flag" style="color:#f5a623">' + (up.due ? "À envoyer maintenant" : "Prochain à envoyer") + "</span>" : "")
+                + (sent ? '<span class="hint-flag" style="color:' + col + '">Envoyé</span>' : "")
+                + "</p>"
+                + '<div class="hint-actions">'
+                + '<button type="button" class="round-btn send" data-send="' + h.id + '" style="background:' + col + '" aria-label="Envoyer l’indice ' + esc(h.label) + " pour " + esc(team.pourLabel) + '" title="Envoyer sur l’écran">' + ICON_SEND + "</button>"
+                + '<button type="button" class="round-btn" data-sent="' + h.id + '" aria-pressed="' + sent + '" aria-label="' + (sent ? "Retirer la marque envoyé de l’indice " + esc(h.label) : "Marquer l’indice " + esc(h.label) + " comme envoyé") + " pour " + esc(team.pourLabel) + '" title="' + (sent ? "Marqué envoyé" : "Marquer comme envoyé") + '"' + (sent ? ' style="border-color:' + col + ";color:" + col + ";background:#282117" + '"' : "") + ">" + ICON_CHECK + "</button>"
+                + (editMode ? '<button type="button" class="round-btn" data-edit="' + h.id + '" aria-label="Modifier l’indice ' + esc(h.label) + '">' + ICON_PENCIL + '</button><button type="button" class="round-btn" data-del="' + h.id + '" style="color:#ef4444" aria-label="Supprimer l’indice ' + esc(h.label) + '">' + ICON_TRASH + "</button>" : "")
+                + "</div></div>";
+            }
+            html += "</li>";
+          });
+          trameList.innerHTML = html;
+          /* Liaisons */
+          Array.prototype.forEach.call(trameList.querySelectorAll("[data-send]"), function (b) {
+            b.addEventListener("click", function () { sendHint(active, parseInt(b.getAttribute("data-send"), 10)); });
+          });
+          Array.prototype.forEach.call(trameList.querySelectorAll("[data-sent]"), function (b) {
+            b.addEventListener("click", function () {
+              var id = parseInt(b.getAttribute("data-sent"), 10);
+              var c = channels[active];
+              if (c.sentIds[id]) delete c.sentIds[id]; else c.sentIds[id] = true;
+              renderAll();
+            });
+          });
+          Array.prototype.forEach.call(trameList.querySelectorAll("[data-edit]"), function (b) {
+            b.addEventListener("click", function () { editingId = parseInt(b.getAttribute("data-edit"), 10); renderAll(); });
+          });
+          Array.prototype.forEach.call(trameList.querySelectorAll("[data-del]"), function (b) {
+            b.addEventListener("click", function () {
+              var id = parseInt(b.getAttribute("data-del"), 10);
+              hints = hints.filter(function (h) { return h.id !== id; });
+              TEAMS.forEach(function (t) { delete channels[t.channel].sentIds[id]; });
+              if (editingId === id) editingId = null;
+              renderAll();
+            });
+          });
+          var form = trameList.querySelector("[data-edit-form]");
+          if (form) {
+            form.addEventListener("submit", function (ev) {
+              ev.preventDefault();
+              var id = parseInt(form.getAttribute("data-edit-form"), 10);
+              var minute = Number(form.querySelector("[data-edit-minute]").value);
+              var label = form.querySelector("[data-edit-label]").value.trim();
+              var text = form.querySelector("[data-edit-text]").value.trim();
+              var err = form.querySelector("[data-edit-error]");
+              if (!label || !text) { err.textContent = "Le libellé et le texte de l'indice ne peuvent pas être vides."; err.hidden = false; return; }
+              hints.forEach(function (h) { if (h.id === id) { h.minute = isFinite(minute) ? minute : h.minute; h.label = label; h.text = text; } });
+              editingId = null;
+              renderAll();
+            });
+            var cancel = form.querySelector("[data-edit-cancel]");
+            if (cancel) cancel.addEventListener("click", function () { editingId = null; renderAll(); });
+          }
+          /* Formulaire d'ajout (mode modification seulement) */
+          if (editMode) {
+            addZone.innerHTML = '<form class="add-form" id="add-form"><p class="add-title">＋ Ajouter un indice à la trame</p>'
+              + '<div class="row2"><input type="number" min="0" max="60" class="w-min" id="add-minute" value="10" aria-label="Minute du nouvel indice" />'
+              + '<input type="text" class="grow" id="add-text" placeholder="Texte de l’indice…" aria-label="Texte du nouvel indice" />'
+              + '<button type="submit" class="btn-add">Ajouter</button></div>'
+              + '<p class="form-error" id="add-error" role="alert" hidden></p></form>';
+            $("add-form").addEventListener("submit", function (ev) {
+              ev.preventDefault();
+              var minute = Number($("add-minute").value);
+              var text = $("add-text").value.trim();
+              var err = $("add-error");
+              if (!text) { err.textContent = "Écris le texte du nouvel indice."; err.hidden = false; return; }
+              if (!isFinite(minute) || minute < 0 || minute > 60) { err.textContent = "La minute doit être entre 0 et 60."; err.hidden = false; return; }
+              hints.push({ id: nextHintId++, minute: minute, label: minute + " min", text: text });
+              renderAll();
+            });
+          } else {
+            addZone.innerHTML = "";
+          }
+        }
+        function renderLog() {
+          var ch = channels[active];
+          var team = teamOf(active);
+          var key = active + ":" + ch.log.length + ":" + (ch.log[0] ? ch.log[0].at : 0);
+          if (key === lastLogKey) return;
+          lastLogKey = key;
+          logZone.hidden = ch.log.length === 0;
+          if (!ch.log.length) { logList.innerHTML = ""; return; }
+          logTitle.textContent = team.color ? "Envoyés à " + team.name : "Envoyés (mode Classique)";
+          logZone.setAttribute("aria-label", "Historique des envois — " + team.name);
+          var html = "";
+          ch.log.forEach(function (e) {
+            var d = new Date(e.at);
+            var hh = ("0" + d.getHours()).slice(-2), mm = ("0" + d.getMinutes()).slice(-2), ss = ("0" + d.getSeconds()).slice(-2);
+            html += "<li><time>" + hh + ":" + mm + ":" + ss + "</time><span>" + esc(e.text) + "</span></li>";
+          });
+          logList.innerHTML = html;
+        }
+        function renderSound() {
+          soundSwitch.setAttribute("aria-checked", soundEnabled ? "true" : "false");
+          soundOn.hidden = !soundEnabled;
+          soundOff.hidden = soundEnabled;
+        }
+        function tickClocks() {
+          /* Cartes d'un coup d'œil */
+          TEAMS.forEach(function (t) {
+            var ch = channels[t.channel];
+            var el = elapsedMs(ch);
+            var c = glanceEl.querySelector('[data-clock="' + t.channel + '"]');
+            if (c) { c.textContent = fmtClock(el); c.style.color = zoneColor(zoneOf(el)); }
+            var bar = glanceEl.querySelector('[data-bar="' + t.channel + '"]');
+            if (bar) bar.style.width = Math.min(100, el / TOTAL_MS * 100) + "%";
+          });
+          /* Console */
+          var chA = channels[active];
+          var elA = elapsedMs(chA);
+          chronoBig.textContent = fmtClock(elA);
+          chronoBig.style.color = zoneColor(zoneOf(elA));
+          var zA = zoneOf(elA);
+          chronoRest.innerHTML = "Temps restant : <b>" + fmtClock(TOTAL_MS - elA) + "</b> / 60:00" + (zA === "orange" ? " · zone orange" : zA === "red" ? " · zone rouge — dernières minutes !" : "");
+          progressFill.style.width = Math.min(100, elA / TOTAL_MS * 100) + "%";
+          progressFill.style.background = zoneColor(zA);
+          /* Écran joueurs */
+          if (view.kind === "joueurs") tickPlayer();
+        }
+        function renderProgressTicks() {
+          Array.prototype.slice.call(progressWrap.querySelectorAll(".tick")).forEach(function (n) { n.remove(); });
+          var ch = channels[active];
+          var col = colorOf(teamOf(active));
+          sortedHints().forEach(function (h) {
+            var s = document.createElement("span");
+            s.className = "tick";
+            s.title = h.label + " — " + h.text;
+            s.style.left = "calc(" + (h.minute / 60 * 100) + "% - 1px)";
+            if (ch.sentIds[h.id]) s.style.background = col;
+            progressWrap.appendChild(s);
+          });
+        }
+        function renderAll() {
+          if (view.kind === "regie") {
+            renderGlance(false);
+            renderTabs();
+            renderTimerBtns();
+            renderSpotlight(false);
+            renderNow();
+            renderTrame(false);
+            renderLog();
+            renderSound();
+            renderProgressTicks();
+            tickClocks();
+          } else {
+            renderPlayer(true);
+          }
+        }
+
+        /* ================= ÉCRAN JOUEURS ================= */
+        var viewRegie = $("view-regie"), viewJoueurs = $("view-joueurs");
+        var playerRoot = $("player-root"), playerTeam = $("player-team"), playerTeamName = $("player-team-name");
+        var playerCap = $("player-cap"), playerClock = $("player-clock"), playerBarFill = $("player-bar-fill");
+        var touchPrompt = $("touch-prompt"), playerFill = $("player-fill");
+        var announcedSeq = null, pendingChime = null, soundReady = false, playerChannelShown = null;
+
+        function playerIdleText(ch, finished) {
+          if (finished) return "LE DERNIER MÉTRO EST PARTI…";
+          if (ch.status === "idle") return "EN ATTENTE DU DÉPART…";
+          return "RESTEZ ATTENTIFS…";
+        }
+        function renderPlayer(force) {
+          var ch = channels[view.channel];
+          var team = teamOf(view.channel);
+          var el = elapsedMs(ch);
+          var finished = ch.status !== "idle" && el >= TOTAL_MS;
+          playerTeam.hidden = !team.color;
+          if (team.color) {
+            playerTeamName.textContent = team.name.toUpperCase();
+            playerTeamName.style.background = team.color;
+          }
+          playerBarFill.style.background = colorOf(team);
+          /* Panneau d'indice : jamais remonté, le texte se met à jour en place. */
+          var sig = view.channel + "|" + ch.currentText + "|" + (ch.currentText ? "" : playerIdleText(ch, finished));
+          if (force || playerFill.getAttribute("data-sig") !== sig) {
+            playerFill.setAttribute("data-sig", sig);
+            if (ch.currentText) {
+              var sizeClass = ch.currentText.length > 140 ? "long" : ch.currentText.length > 80 ? "mid" : "";
+              playerFill.innerHTML = '<div class="hint-panel"><p class="panel-cap">'
+                + '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>'
+                + " INFORMATION CANDIDATS</p>"
+                + '<p class="panel-text ' + sizeClass + '">' + esc(ch.currentText) + "</p></div>";
+            } else {
+              playerFill.innerHTML = '<p class="player-idle">' + esc(playerIdleText(ch, finished)) + "</p>";
+            }
+          }
+          tickPlayer();
+        }
+        function tickPlayer() {
+          var ch = channels[view.channel];
+          var el = elapsedMs(ch);
+          var remaining = TOTAL_MS - el;
+          var finished = ch.status !== "idle" && el >= TOTAL_MS;
+          playerCap.textContent = finished ? "SERVICE TERMINÉ" : "TEMPS RESTANT";
+          playerClock.textContent = fmtClock(remaining);
+          playerClock.style.color = zoneColor(zoneOf(el));
+          playerClock.style.textShadow = "0 0 26px " + zoneColor(zoneOf(el));
+          playerClock.setAttribute("aria-label", "Temps restant " + fmtClock(remaining));
+          playerBarFill.style.width = Math.min(100, el / TOTAL_MS * 100) + "%";
+          touchPrompt.hidden = !(soundEnabled && !soundReady);
+          /* Texte d'attente qui change quand la partie démarre/finit */
+          if (!ch.currentText) renderPlayer(false);
+        }
+        /* Annonce d'un nouvel indice sur l'écran joueurs : ding seul. */
+        function watchPlayerAnnouncements() {
+          var ch = channels[view.channel];
+          if (announcedSeq === null) { announcedSeq = ch.screenSeq; return; }
+          if (ch.screenSeq > announcedSeq) {
+            announcedSeq = ch.screenSeq;
+            if (soundEnabled && ch.currentText) {
+              if (!playStationDing()) {
+                var seq = ch.screenSeq, text = ch.currentText;
+                window.setTimeout(function () {
+                  if (!playStationDing()) {
+                    pendingChime = { seq: seq, text: text };
+                    soundReady = false;
+                  }
+                }, 300);
+              }
+            }
+            renderPlayer(true);
+          }
+        }
+        /* Miroir de l'état audio réel (toutes les 500 ms) + reprise auto. */
+        window.setInterval(function () {
+          if (view.kind !== "joueurs") return;
+          if (audioCtx && audioCtx.state !== "running") primeAudio();
+          soundReady = audioRunning();
+          touchPrompt.hidden = !(soundEnabled && !soundReady);
+        }, 500);
+        playerRoot.addEventListener("pointerdown", function () {
+          primeAudio();
+          window.setTimeout(function () {
+            if (!audioRunning()) return;
+            var ch = channels[view.channel];
+            if (pendingChime && soundEnabled && pendingChime.text === ch.currentText) {
+              pendingChime = null;
+              playStationDing();
+            }
+          }, 60);
+        });
+
+        /* Anti-veille : Wake Lock tant que l'écran joueurs est affiché. */
+        var wakeSentinel = null;
+        function acquireWakeLock() {
+          try {
+            if (!navigator.wakeLock || document.visibilityState !== "visible" || view.kind !== "joueurs") return;
+            navigator.wakeLock.request("screen").then(function (lock) {
+              if (view.kind !== "joueurs") { lock.release().catch(function () {}); return; }
+              wakeSentinel = lock;
+            }).catch(function () { /* refusé ou non pris en charge : sans effet sur le son */ });
+          } catch (e) { /* ignore */ }
+        }
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "visible") {
+            if (view.kind === "joueurs") { primeAudio(); acquireWakeLock(); }
+          }
+        });
+
+        /* ================= Navigation entre vues ================= */
+        function showPlayer(channel) {
+          primeAudio();
+          view = { kind: "joueurs", channel: channel };
+          storeView();
+          announcedSeq = channels[channel].screenSeq;
+          playerChannelShown = channel;
+          viewRegie.hidden = true;
+          viewJoueurs.hidden = false;
+          window.scrollTo(0, 0);
+          try {
+            if (document.documentElement.requestFullscreen) {
+              var p = document.documentElement.requestFullscreen();
+              if (p && p.catch) p.catch(function () {});
+            }
+          } catch (e) { /* plein écran refusé : l'écran s'affiche quand même */ }
+          acquireWakeLock();
+          renderPlayer(true);
+        }
+        function showRegie() {
+          view = { kind: "regie" };
+          storeView();
+          viewJoueurs.hidden = true;
+          viewRegie.hidden = false;
+          if (wakeSentinel) { wakeSentinel.release().catch(function () {}); wakeSentinel = null; }
+          try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* ignore */ }
+          window.scrollTo(0, 0);
+          lastGlanceKey = lastTabsKey = lastBtnsKey = lastSpotKey = lastTrameKey = lastLogKey = "__re__";
+          renderAll();
+        }
+        $("btn-back-regie").addEventListener("click", function () { showRegie(); });
+        $("btn-fullscreen").addEventListener("click", function () {
+          try {
+            if (document.fullscreenElement) document.exitFullscreen();
+            else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+          } catch (e) { /* ignore */ }
+        });
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "Escape" && view.kind === "joueurs") showRegie();
+        });
+
+        /* ================= Liaisons régie ================= */
+        glanceEl.addEventListener("click", function (e) {
+          var b = e.target.closest("[data-glance]");
+          if (!b) return;
+          active = parseInt(b.getAttribute("data-glance"), 10);
+          confirmResetFor = null;
+          lastTabsKey = lastBtnsKey = lastSpotKey = lastTrameKey = lastLogKey = "__re__";
+          renderAll();
+        });
+        tabsEl.addEventListener("click", function (e) {
+          var b = e.target.closest("[data-tab]");
+          if (!b) return;
+          active = parseInt(b.getAttribute("data-tab"), 10);
+          confirmResetFor = null;
+          lastBtnsKey = lastSpotKey = lastTrameKey = lastLogKey = "__re__";
+          renderAll();
+        });
+        btnChallenge.addEventListener("click", startChallenge);
+        btnClear.addEventListener("click", function () {
+          channels[active].currentText = "";
+          channels[active].screenSeq += 1;
+          renderAll();
+        });
+        customForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          var text = customInput.value.trim();
+          if (!text) {
+            customError.textContent = "Écris d'abord l'indice à envoyer.";
+            customError.hidden = false;
+            customInput.focus();
+            return;
+          }
+          customError.hidden = true;
+          pushToScreen(active, text, null);
+          customInput.value = "";
+          renderAll();
+        });
+        soundSwitch.addEventListener("click", function () {
+          soundEnabled = !soundEnabled;
+          renderSound();
+          if (view.kind === "joueurs") tickPlayer();
+        });
+        $("btn-edit-toggle").addEventListener("click", function () {
+          editMode = !editMode;
+          editingId = null;
+          this.setAttribute("aria-pressed", editMode ? "true" : "false");
+          $("edit-toggle-label").textContent = editMode ? "Terminer" : "Modifier la trame";
+          renderAll();
+        });
+
+        /* ================= Boucle ================= */
+        window.setInterval(function () {
+          checkAlerts();
+          /* Arrêt propre à 60:00 */
+          TEAMS.forEach(function (t) {
+            var ch = channels[t.channel];
+            if (ch.status === "running" && elapsedMs(ch) >= TOTAL_MS) {
+              ch.accumulated = TOTAL_MS;
+              ch.status = "paused";
+              lastBtnsKey = "__re__";
+            }
+          });
+          if (view.kind === "regie") {
+            tickClocks();
+            renderGlance(false);
+            renderTimerBtns();
+            renderSpotlight(false);
+            renderTrame(false);
+          } else {
+            watchPlayerAnnouncements();
+            tickPlayer();
+          }
+        }, 250);
+
+        /* ================= Démarrage ================= */
+        if (view.kind === "joueurs") {
+          viewRegie.hidden = true;
+          viewJoueurs.hidden = false;
+          announcedSeq = channels[view.channel].screenSeq;
+          acquireWakeLock();
+          renderPlayer(true);
+        } else {
+          renderAll();
+        }
+      })();
+    </script>
+  </body>
+</html>
