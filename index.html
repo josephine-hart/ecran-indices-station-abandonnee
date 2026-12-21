@@ -482,7 +482,7 @@
             <button type="button" class="btn-test-sound btn-stop-test" id="btn-stop-test" hidden>Arrêter le test</button>
             <span class="test-fx-status" id="test-fx-status" role="status" hidden></span>
           </div>
-          <p class="sound-help">Mise en place le matin : ouvre l'écran joueurs sur la tablette et touche-le une fois pour armer le son. L'écran reste ensuite allumé tout seul (anti-veille) et le son reste armé toute la journée, sans plus y toucher : à chaque nouvel indice, le son de gare choisi par Jo retentit fort, une seule fois ; les indices ne sont plus lus à voix haute. Le toucher n'est à refaire que si la page a été fermée ou rechargée ; tant que le son n'est pas armé, l'écran joueurs affiche « Touchez l'écran une fois pour activer le son ». Côté régie uniquement, un bip prévient 1 minute avant chaque indice, puis à l'heure exacte de l'indice — l'écran joueurs, lui, reste totalement silencieux à ces moments-là. En plus, quand il ne reste que 10 minutes, puis 5 minutes, l'écran joueurs passe en alerte : cadre rouge qui pulse, bandeau « Plus que 10 minutes » (puis 5), temps restant en très grand et en rouge, et une alarme forte à deux tons, bien audible dans toute la salle, jouée une fois à chaque seuil — uniquement dans la salle. Quand le chrono arrive au bout des 60 minutes, l'écran joueurs affiche en très grand « Échec de la mission — vous êtes recalés » et une voix grave d'annonce de gare prononce la phrase à voix haute, jusqu'à la remise à zéro ou au départ d'une nouvelle partie. Les boutons de test ci-dessus déclenchent à tout moment le warning 10 minutes, le warning 5 minutes ou l'échec (image + son + voix) sur l'écran joueurs du canal choisi, sans lancer de partie : les warnings de test s'arrêtent tout seuls après quelques secondes ; l'échec de test reste affiché jusqu'au bouton « Arrêter le test » ou à la remise à zéro du chrono.</p>
+          <p class="sound-help">Mise en place le matin : ouvre l'écran joueurs sur la tablette et touche-le une fois pour armer le son. L'écran reste ensuite allumé tout seul (anti-veille) et le son reste armé toute la journée, sans plus y toucher : à chaque nouvel indice, le son de gare choisi par Jo retentit fort, une seule fois ; les indices ne sont plus lus à voix haute. Le toucher n'est à refaire que si la page a été fermée ou rechargée ; tant que le son n'est pas armé, l'écran joueurs affiche « Touchez l'écran une fois pour activer le son ». Côté régie uniquement, un bip prévient 1 minute avant chaque indice, puis à l'heure exacte de l'indice — l'écran joueurs, lui, reste totalement silencieux à ces moments-là. En plus, quand il ne reste que 10 minutes, puis 5 minutes, l'écran joueurs passe en alerte : cadre rouge qui pulse, bandeau « Plus que 10 minutes » (puis 5), temps restant en très grand et en rouge, et une alarme forte à deux tons, bien audible dans toute la salle, jouée une fois à chaque seuil — uniquement dans la salle. Quand le chrono arrive au bout des 60 minutes, l'écran joueurs affiche en très grand « Échec de la mission — vous êtes recalés » et une voix grave d'annonce de gare prononce la phrase à voix haute, jusqu'à la remise à zéro ou au départ d'une nouvelle partie. Les boutons de test ci-dessus déclenchent à tout moment le warning 10 minutes, le warning 5 minutes ou l'échec (image + son + voix) sur l'écran joueurs du canal choisi, sans lancer de partie : les warnings de test s'arrêtent tout seuls après quelques secondes ; l'échec de test reste affiché jusqu'au bouton « Arrêter le test » ou à la remise à zéro du chrono. Et pour pouvoir vérifier toute seule, avec un seul appareil : au toucher d'un bouton de test, le son correspondant (sirène pour les warnings, voix pour l'échec) est aussi joué tout de suite sur cet appareil de régie. En partie réelle, rien ne change : les warnings et la voix d'échec ne sonnent que dans la salle, sur les écrans joueurs.</p>
         </section>
 
         <section class="console-box" id="console-box" aria-label="Console du canal actif">
@@ -901,14 +901,23 @@
             else done();
           } catch (e) { /* pas de voix : le panneau d'échec reste affiché */ }
         }
-        function playFailVoice() {
+        function playFailVoice(force) {
           primeAudio();
-          if (!voixAudio || voixFailed || !voixUnlocked) return false;
+          if (!voixAudio || voixFailed) return false;
+          /* Sans geste (déclenchement automatique à 60:00), on exige le
+             déblocage du matin. Avec force=true (bouton de test touché par
+             Jo, donc geste réel), on tente la lecture tout de suite, même
+             si le déblocage muet n'a pas encore fini : le navigateur
+             l'autorise dans ce cas, et l'ancienne garde « pas débloqué =
+             on n'essaie même pas » rendait le test d'échec muet sur un
+             appareil qui venait d'ouvrir la page. */
+          if (!voixUnlocked && !force) return false;
           try {
             voixAudio.muted = false;
             voixAudio.volume = 1;
             try { voixAudio.currentTime = 0; } catch (e) { /* pas encore chargé : partira du début */ }
             var p = voixAudio.play();
+            if (p && p.then) p.then(function () { voixUnlocked = true; });
             if (p && p.catch) p.catch(function () { pendingFailVoice = true; });
             return true;
           } catch (e) { return false; }
@@ -1200,6 +1209,56 @@
             for (var j = 0; j < 3; j++) warningBlast(t0 + j * (total / 3), Math.max(0.2, total / 3 - 0.12), rumble);
             return true;
           } catch (e) { return false; }
+        }
+
+        /* ===== Écho local des tests, sur l'appareil de la régie =====
+           Signalé par Jo : elle a testé avec SEULEMENT son iPhone en
+           régie, aucun écran joueurs ouvert — et elle n'a rien entendu,
+           car les sons des tests ne partaient que vers les écrans
+           joueurs (watchTestFx ne tourne qu'en vue joueurs). Normal en
+           partie réelle (warnings et voix uniquement dans la salle),
+           mais impossible de vérifier seule avec un seul appareil.
+           Donc, au toucher d'un bouton de test, la régie joue AUSSI le
+           son correspondant chez elle : sirène pour les warnings, voix
+           pour l'échec. Le déblocage audio (AudioContext.resume, lecture
+           du fichier voix) est asynchrone juste après le toucher : si le
+           son n'est pas encore prêt, on réessaie quelques fois sur
+           ~1,5 s au lieu d'abandonner en silence. Si le fichier voix est
+           illisible sur cet appareil, repli de test seulement : la phrase
+           est prononcée par la synthèse vocale de l'appareil, pour que
+           Jo entende quand même l'essai (en partie réelle, rien ne
+           change : seule la voix enregistrée joue, côté joueurs). */
+        function speakFailPhraseFallback() {
+          try {
+            if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return false;
+            window.speechSynthesis.cancel();
+            var u = new SpeechSynthesisUtterance("Échec de la mission. Vous êtes recalés.");
+            u.lang = "fr-FR";
+            u.rate = 0.85;
+            u.pitch = 0.6;
+            u.volume = 1;
+            window.speechSynthesis.speak(u);
+            return true;
+          } catch (e) { return false; }
+        }
+        function stopLocalTestSound() {
+          try { if (voixAudio) { voixAudio.pause(); voixAudio.currentTime = 0; } } catch (e) { /* ignore */ }
+          try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+        }
+        function playTestSoundLocal(kind) {
+          primeAudio();
+          var attempts = 0;
+          function tryPlay() {
+            attempts += 1;
+            if (kind === "warn10" || kind === "warn5") {
+              if (playWarningSound(kind === "warn5" ? 2 : 1)) return;
+            } else if (kind === "fail") {
+              if (!voixFailed && playFailVoice(true)) return;
+            }
+            if (attempts < 8) { window.setTimeout(tryPlay, 180); return; }
+            if (kind === "fail") speakFailPhraseFallback();
+          }
+          tryPlay();
         }
 
         /* ================= Vue restaurée (session) ================= */
@@ -2011,7 +2070,8 @@
           if (fx) {
             testFxStatus.hidden = false;
             testFxStatus.textContent = "Test en cours sur « " + teamOf(active).name + " » : "
-              + (fx.kind === "fail" ? "écran d'échec + voix." : fx.kind === "warn5" ? "warning 5 minutes." : "warning 10 minutes.");
+              + (fx.kind === "fail" ? "écran d'échec + voix." : fx.kind === "warn5" ? "warning 5 minutes." : "warning 10 minutes.")
+              + " Son joué aussi sur cet appareil.";
           } else {
             testFxStatus.hidden = true;
             testFxStatus.textContent = "";
@@ -2019,6 +2079,7 @@
         }
         function stopTestFx() {
           if (regieTestTimer) { window.clearTimeout(regieTestTimer); regieTestTimer = null; }
+          stopLocalTestSound();
           if (channels[active].testFx) {
             channels[active].testFx = null;
             publishChannel(active);
@@ -2030,6 +2091,12 @@
           var fx = { kind: kind, id: Date.now(), until: Date.now() + 6500 };
           channels[active].testFx = fx;
           publishChannel(active);
+          /* Écho local : le même son est joué tout de suite sur cet
+             appareil de régie, pour que Jo puisse vérifier seule, avec
+             un seul appareil et aucun écran joueurs ouvert. En partie
+             réelle, rien ne change : warnings et voix d'échec restent
+             uniquement sur les écrans joueurs. */
+          playTestSoundLocal(kind);
           if (regieTestTimer) window.clearTimeout(regieTestTimer);
           regieTestTimer = null;
           if (kind !== "fail") {
