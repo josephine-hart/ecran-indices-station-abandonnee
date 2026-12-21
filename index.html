@@ -471,6 +471,7 @@
             accumulated: 0,           // ms déjà écoulées avant le segment courant
             runId: 0,
             currentText: "",
+            currentHintId: null,
             screenSeq: 0,
             sentIds: {},              // hintId -> true
             log: []                   // {text, at} plus récent d'abord
@@ -483,6 +484,114 @@
         var editMode = false;
         var editingId = null;
         var confirmResetFor = null;
+
+        /* ================= Synchronisation Firebase entre appareils =================
+           Régie (cet appareil) -> publication de l'état complet du canal.
+           Écran joueurs (autre appareil) -> abonnement au canal affiché.
+           Repli propre : si Firebase ne se charge pas, comportement local inchangé. */
+        var FIREBASE_CONFIG = {
+          apiKey: "AIzaSyBEXkdDS82KEx9vTo3Rb4HyXbM49NEsBqo",
+          authDomain: "ecran-indices-millenium.firebaseapp.com",
+          projectId: "ecran-indices-millenium",
+          databaseURL: "https://ecran-indices-millenium-default-rtdb.europe-west1.firebasedatabase.app",
+          appId: "1:705745665281:web:e32c5fa3ff824dc1b96f00"
+        };
+        var FIREBASE_ROOT = "cfss2s8do1nqvx";
+        var firebaseDb = null;
+        var firebaseRefs = {};
+        var firebaseSetFn = null;
+        var firebaseReady = false;
+        var remoteCache = {};        // channel -> dernier état reçu
+        var remoteSeen = {};         // channel -> true après le 1er état reçu (pas de ding à l'ouverture)
+
+        function publishChannel(channel) {
+          if (!firebaseReady || !firebaseSetFn || !firebaseRefs[channel]) return;
+          if (view.kind === "joueurs") return; // un écran joueurs ne publie jamais
+          try {
+            var ch = channels[channel];
+            var payload = {
+              currentText: ch.currentText || "",
+              currentHintId: ch.currentHintId != null ? ch.currentHintId : null,
+              screenSeq: ch.screenSeq || 0,
+              status: ch.status,
+              startedAt: ch.startedAt || 0,
+              accumulated: ch.accumulated || 0,
+              totalMs: TOTAL_MS,
+              runId: ch.runId || 0,
+              sentIds: ch.sentIds || {},
+              updatedAt: Date.now()
+            };
+            var p = firebaseSetFn(firebaseRefs[channel], payload);
+            if (p && p.catch) p.catch(function () { /* hors ligne : le local continue */ });
+          } catch (e) { /* repli local */ }
+        }
+        function publishAllChannels() {
+          TEAMS.forEach(function (t) { publishChannel(t.channel); });
+        }
+        function applyRemoteChannel(channel, data, isInitial) {
+          if (!data || typeof data !== "object") return;
+          var ch = channels[channel];
+          if (!ch) return;
+          var remoteSeq = typeof data.screenSeq === "number" ? data.screenSeq : ch.screenSeq;
+          // Ignorer un état plus ancien que l'état local déjà affiché sur cet appareil.
+          if (remoteSeq < ch.screenSeq) return;
+          ch.currentText = typeof data.currentText === "string" ? data.currentText : "";
+          ch.currentHintId = data.currentHintId != null ? data.currentHintId : null;
+          ch.status = (data.status === "running" || data.status === "paused" || data.status === "idle") ? data.status : ch.status;
+          ch.startedAt = typeof data.startedAt === "number" ? data.startedAt : 0;
+          ch.accumulated = typeof data.accumulated === "number" ? data.accumulated : 0;
+          if (typeof data.runId === "number") ch.runId = data.runId;
+          if (data.sentIds && typeof data.sentIds === "object") ch.sentIds = data.sentIds;
+          ch.screenSeq = remoteSeq;
+          if (isInitial) {
+            // Ouverture de l'écran : on affiche l'état en cours sans sonner.
+            if (typeof announcedSeq !== "undefined") announcedSeq = remoteSeq;
+          }
+        }
+        function handleRemoteSnapshot(channel, data) {
+          remoteCache[channel] = data;
+          if (view.kind !== "joueurs" || view.channel !== channel) return;
+          var isInitial = !remoteSeen[channel];
+          remoteSeen[channel] = true;
+          applyRemoteChannel(channel, data, isInitial);
+          if (isInitial) {
+            renderPlayer(true);
+          } else {
+            // Laisse watchPlayerAnnouncements détecter le nouveau screenSeq et jouer le ding.
+            watchPlayerAnnouncements();
+            tickPlayer();
+          }
+        }
+        function initFirebase() {
+          try {
+            if (typeof importScripts !== "undefined") return;
+            var appUrl = "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+            var dbUrl = "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+            Promise.all([import(appUrl), import(dbUrl)]).then(function (mods) {
+              try {
+                var appMod = mods[0], dbMod = mods[1];
+                var app = appMod.initializeApp(FIREBASE_CONFIG);
+                firebaseDb = dbMod.getDatabase(app);
+                firebaseSetFn = dbMod.set;
+                TEAMS.forEach(function (t) {
+                  firebaseRefs[t.channel] = dbMod.ref(firebaseDb, FIREBASE_ROOT + "/canaux/" + t.channel);
+                });
+                firebaseReady = true;
+                TEAMS.forEach(function (t) {
+                  dbMod.onValue(firebaseRefs[t.channel], function (snapshot) {
+                    try { handleRemoteSnapshot(t.channel, snapshot.val()); } catch (e) { /* ignore */ }
+                  }, function () { /* erreur d'écoute : repli local */ });
+                });
+                // Pas de publication automatique à la connexion : un rechargement
+                // de la régie ne doit pas effacer une partie déjà en cours côté joueurs.
+                // Si cet appareil est déjà en écran joueurs, appliquer l'état en cache.
+                if (view.kind === "joueurs" && remoteCache[view.channel]) {
+                  handleRemoteSnapshot(view.channel, remoteCache[view.channel]);
+                }
+              } catch (e) { firebaseReady = false; }
+            }).catch(function () { firebaseReady = false; /* Firebase injoignable : mode local */ });
+          } catch (e) { firebaseReady = false; }
+        }
 
         /* ================= Helpers ================= */
         function $(id) { return document.getElementById(id); }
@@ -592,12 +701,14 @@
           if (ch.status === "idle") { ch.runId += 1; }
           ch.startedAt = Date.now();
           ch.status = "running";
+          publishChannel(channel);
         }
         function pauseTimer(channel) {
           var ch = channels[channel];
           if (ch.status !== "running") return;
           ch.accumulated = elapsedMs(ch);
           ch.status = "paused";
+          publishChannel(channel);
         }
         function resetTimer(channel) {
           var ch = channels[channel];
@@ -605,9 +716,11 @@
           ch.accumulated = 0;
           ch.startedAt = 0;
           ch.currentText = "";
+          ch.currentHintId = null;
           ch.sentIds = {};
           ch.log = [];
           ch.screenSeq += 1;
+          publishChannel(channel);
         }
         function startChallenge() {
           primeAudio();
@@ -620,10 +733,12 @@
         function pushToScreen(channel, text, hintId) {
           var ch = channels[channel];
           ch.currentText = text;
+          ch.currentHintId = hintId != null ? hintId : null;
           ch.screenSeq += 1;
           if (hintId != null) ch.sentIds[hintId] = true;
           ch.log.unshift({ text: text, at: Date.now() });
           if (ch.log.length > 60) ch.log.pop();
+          publishChannel(channel);
         }
         function sendHint(channel, hintId) {
           var h = null;
@@ -818,6 +933,7 @@
               var id = parseInt(b.getAttribute("data-sent"), 10);
               var c = channels[active];
               if (c.sentIds[id]) delete c.sentIds[id]; else c.sentIds[id] = true;
+              publishChannel(active);
               renderAll();
             });
           });
@@ -1061,6 +1177,10 @@
           primeAudio();
           view = { kind: "joueurs", channel: channel };
           storeView();
+          if (remoteCache[channel]) {
+            remoteSeen[channel] = true;
+            applyRemoteChannel(channel, remoteCache[channel], true);
+          }
           announcedSeq = channels[channel].screenSeq;
           playerChannelShown = channel;
           viewRegie.hidden = true;
@@ -1117,7 +1237,9 @@
         btnChallenge.addEventListener("click", startChallenge);
         btnClear.addEventListener("click", function () {
           channels[active].currentText = "";
+          channels[active].currentHintId = null;
           channels[active].screenSeq += 1;
+          publishChannel(active);
           renderAll();
         });
         customForm.addEventListener("submit", function (e) {
@@ -1157,6 +1279,7 @@
               ch.accumulated = TOTAL_MS;
               ch.status = "paused";
               lastBtnsKey = "__re__";
+              publishChannel(t.channel);
             }
           });
           if (view.kind === "regie") {
@@ -1172,6 +1295,7 @@
         }, 250);
 
         /* ================= Démarrage ================= */
+        initFirebase();
         if (view.kind === "joueurs") {
           viewRegie.hidden = true;
           viewJoueurs.hidden = false;
