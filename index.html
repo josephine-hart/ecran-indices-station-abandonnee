@@ -273,6 +273,12 @@
         font-family: var(--font-signage); font-size: 1.3rem; font-weight: 900; letter-spacing: .02em; color: #000;
         min-height: 60px;
       }
+      .btn-skip {
+        margin-top: 8px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+        border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: var(--radius); padding: 12px 16px;
+        font-family: var(--font-signage); font-size: 1.05rem; font-weight: 800; letter-spacing: .02em;
+        min-height: 52px;
+      }
       .spot-help { margin: 6px 0 0; text-align: center; font-size: .78rem; color: var(--dim); }
       .spot-countdown {
         margin: 12px 0 0; display: flex; align-items: center; gap: 8px;
@@ -729,8 +735,9 @@
             currentHintId: null,
             screenSeq: 0,
             sentIds: {},              // hintId -> true
-            cursorId: null,           // dernier indice sélectionné/envoyé : le « prochain » mis en avant est celui qui le suit dans la trame
-            spotSends: 0,             // nombre de fois où le bouton « Indice envoyé » (le gros bouton) a été utilisé pendant cette partie
+            skippedIds: {},           // hintId -> true : indices passés avec « Passer l'indice » (jamais affichés, jamais comptés comme envoyés)
+            cursorId: null,           // dernier indice sélectionné/envoyé/passé : le « prochain » mis en avant est celui qui le suit dans la trame
+            spotSends: 0,             // nombre de fois où le bouton « Envoyer l'indice » (le gros bouton) a été utilisé pendant cette partie ; un indice passé ne l'incrémente jamais
             log: []                   // {text, at} plus récent d'abord
           };
         }
@@ -843,6 +850,7 @@
               totalMs: TOTAL_MS,
               runId: ch.runId || 0,
               sentIds: ch.sentIds || {},
+              skippedIds: ch.skippedIds || {},
               cursorId: ch.cursorId != null ? ch.cursorId : null,
               spotSends: ch.spotSends || 0,
               updatedAt: Date.now()
@@ -901,6 +909,8 @@
           ch.accumulated = typeof data.accumulated === "number" ? data.accumulated : 0;
           if (typeof data.runId === "number") ch.runId = data.runId;
           if (data.sentIds && typeof data.sentIds === "object") ch.sentIds = data.sentIds;
+          if (data.skippedIds && typeof data.skippedIds === "object") ch.skippedIds = data.skippedIds;
+          else if (!ch.skippedIds) ch.skippedIds = {};
           if (data.cursorId !== undefined) ch.cursorId = data.cursorId;
           if (typeof data.spotSends === "number") ch.spotSends = data.spotSends;
           ch.screenSeq = remoteSeq;
@@ -962,7 +972,7 @@
                 if (view.kind !== "joueurs") {
                   var hasLocalState = TEAMS.some(function (t) {
                     var c = channels[t.channel];
-                    return c.status !== "idle" || !!c.currentText || Object.keys(c.sentIds || {}).length > 0;
+                    return c.status !== "idle" || !!c.currentText || Object.keys(c.sentIds || {}).length > 0 || Object.keys(c.skippedIds || {}).length > 0;
                   });
                   if (hasLocalState) publishAllChannels();
                 }
@@ -996,28 +1006,32 @@
           return hints.slice().sort(function (a, b) { return a.minute - b.minute || a.id - b.id; });
         }
         /* Prochain indice à mettre en avant : celui qui SUIT, dans l'ordre de
-           la trame, le dernier indice sélectionné/envoyé (curseur du canal).
+           la trame, le dernier indice sélectionné/envoyé/passé (curseur du canal).
            Avant, on prenait le premier indice non envoyé de la liste : dès que
            le game master envoyait un indice qui n'était pas le premier restant,
            la mise en avant revenait en arrière au lieu d'avancer d'un cran.
-           Sans curseur (début de partie), on retombe sur le premier non envoyé ;
-           si tout ce qui suit le curseur est déjà envoyé, on reprend aussi le
-           premier non envoyé restant. */
+           Sans curseur (début de partie), on retombe sur le premier indice
+           ni envoyé ni passé ; si tout ce qui suit le curseur est déjà
+           envoyé ou passé, on reprend aussi le premier restant.
+           Un indice passé (skippedIds) n'est jamais proposé à nouveau,
+           mais il n'est pas compté comme envoyé pour autant. */
         function nextHint(ch, el) {
           var list = sortedHints();
+          var skipped = ch.skippedIds || {};
+          function isAvailable(h) { return !ch.sentIds[h.id] && !skipped[h.id]; }
           var pick = null;
           if (ch.cursorId != null) {
             var start = -1;
             for (var i = 0; i < list.length; i++) if (list[i].id === ch.cursorId) { start = i; break; }
             if (start >= 0) {
               for (var j = start; j < list.length; j++) {
-                if (!ch.sentIds[list[j].id]) { pick = list[j]; break; }
+                if (isAvailable(list[j])) { pick = list[j]; break; }
               }
             }
           }
           if (!pick) {
             for (var k = 0; k < list.length; k++) {
-              if (!ch.sentIds[list[k].id]) { pick = list[k]; break; }
+              if (isAvailable(list[k])) { pick = list[k]; break; }
             }
           }
           if (!pick) return null;
@@ -1044,6 +1058,7 @@
           });
         }
         var ICON_SEND = '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>';
+        var ICON_SKIP = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>';
         var ICON_CHECK = '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
         var ICON_PENCIL = '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>';
         var ICON_TRASH = '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
@@ -1478,6 +1493,7 @@
           ch.currentText = "";
           ch.currentHintId = null;
           ch.sentIds = {};
+          ch.skippedIds = {};
           ch.cursorId = null;
           ch.spotSends = 0;
           ch.log = [];
@@ -1497,7 +1513,7 @@
           ch.currentText = text;
           ch.currentHintId = hintId != null ? hintId : null;
           ch.screenSeq += 1;
-          if (hintId != null) { ch.sentIds[hintId] = true; ch.cursorId = hintId; }
+          if (hintId != null) { ch.sentIds[hintId] = true; if (ch.skippedIds) delete ch.skippedIds[hintId]; ch.cursorId = hintId; }
           ch.log.unshift({ text: text, at: Date.now() });
           if (ch.log.length > 60) ch.log.pop();
           publishChannel(channel);
@@ -1507,10 +1523,30 @@
           for (var i = 0; i < hints.length; i++) if (hints[i].id === hintId) h = hints[i];
           if (!h) return;
           /* Le compteur d'indices d'une partie ne compte que les envois
-             faits avec le gros bouton « Indice envoyé », comme demandé :
+             faits avec le gros bouton « Envoyer l'indice », comme demandé :
              c'est ce nombre qui sera affiché à côté du score. */
           if (viaBigButton) channels[channel].spotSends = (channels[channel].spotSends || 0) + 1;
           pushToScreen(channel, h.text, h.id);
+          renderAll();
+        }
+        /* « Passer l'indice » : l'équipe a trouvé sans aide. On avance le
+           curseur au-delà de cet indice pour proposer le suivant, sans
+           rien envoyer sur l'écran joueurs (currentText, screenSeq et
+           historique inchangés, aucun son) et sans le compter comme
+           envoyé : ni sentIds, ni spotSends — donc il n'entre pas dans
+           le nombre d'indices envoyés affiché dans les Scores. Il est
+           seulement noté dans skippedIds pour ne plus être proposé. */
+        function skipHint(channel, hintId) {
+          var ch = channels[channel];
+          if (!ch) return;
+          var exists = false;
+          for (var i = 0; i < hints.length; i++) if (hints[i].id === hintId) exists = true;
+          if (!exists) return;
+          if (ch.sentIds[hintId]) return;
+          if (!ch.skippedIds) ch.skippedIds = {};
+          ch.skippedIds[hintId] = true;
+          ch.cursorId = hintId;
+          publishChannel(channel);
           renderAll();
         }
 
@@ -1537,6 +1573,7 @@
             var el = elapsedMs(ch);
             sortedHints().forEach(function (h) {
               if (ch.sentIds[h.id]) return;
+              if (ch.skippedIds && ch.skippedIds[h.id]) return;
               var due = h.minute * 60000;
               var preKey = t.channel + ":" + ch.runId + ":" + h.id + ":pre";
               var dueKey = t.channel + ":" + ch.runId + ":" + h.id + ":due";
@@ -1643,16 +1680,19 @@
           var team = teamOf(active);
           var el = elapsedMs(ch);
           var up = nextHint(ch, el);
-          var key = active + ":" + (up ? up.hint.id + ":" + up.due + ":" + ((up.hint.minute * 60000 - el) <= 30000 ? "soon" : "far") : "none") + ":" + Object.keys(ch.sentIds).length;
+          var key = active + ":" + (up ? up.hint.id + ":" + up.due + ":" + ((up.hint.minute * 60000 - el) <= 30000 ? "soon" : "far") : "none") + ":" + Object.keys(ch.sentIds).length + ":" + Object.keys(ch.skippedIds || {}).length;
           if (!force && key === lastSpotKey) return;
           lastSpotKey = key;
           if (!up) {
-            spotlightZone.innerHTML = '<div class="all-sent">Tous les indices de la trame ont été envoyés pour ' + esc(team.pourLabel) + ".</div>";
+            var skippedCount = Object.keys(ch.skippedIds || {}).length;
+            spotlightZone.innerHTML = skippedCount > 0
+              ? '<div class="all-sent">Tous les indices de la trame ont été envoyés ou passés pour ' + esc(team.pourLabel) + ".</div>"
+              : '<div class="all-sent">Tous les indices de la trame ont été envoyés pour ' + esc(team.pourLabel) + ".</div>";
             return;
           }
           var col = colorOf(team);
           /* À moins de 30 secondes du repère (ou repère atteint), le bouton
-             « Indice envoyé » passe au rouge : signal bien visible qu'il
+             « Envoyer l'indice » passe au rouge : signal bien visible qu'il
              faut envoyer l'indice imminemment. */
           var soon = (up.hint.minute * 60000 - el) <= 30000;
           spotlightZone.innerHTML =
@@ -1661,9 +1701,11 @@
             + '<p class="spot-text">' + esc(up.hint.text) + "</p>"
             + '<p class="spot-countdown' + (soon ? " due" : "") + '" id="spot-countdown">' + ICON_CLOCK + '<span id="spot-countdown-text">' + esc(spotCountdownText(ch, up, el)) + "</span></p>"
             + '<button type="button" class="btn-big-send" id="btn-big-send" style="background:' + (soon ? "#ef4444" : col) + '">' + ICON_SEND.replace('class="icon sm"', 'class="icon"') + " Envoyer l'indice</button>"
-            + '<p class="spot-help">' + (team.color ? "Envoie cet indice sur l'écran de " + esc(team.name) + " et le marque comme envoyé." : "Envoie cet indice sur l'écran joueurs et le marque comme envoyé.") + "</p>"
+            + '<button type="button" class="btn-skip" id="btn-skip-hint">' + ICON_SKIP + " Passer l'indice</button>"
+            + '<p class="spot-help">' + (team.color ? "« Envoyer l'indice » affiche cet indice sur l'écran de " + esc(team.name) + " et le compte comme envoyé. « Passer l'indice » avance au suivant sans rien afficher et sans le compter comme envoyé, si l'équipe a trouvé sans aide." : "« Envoyer l'indice » affiche cet indice sur l'écran joueurs et le compte comme envoyé. « Passer l'indice » avance au suivant sans rien afficher et sans le compter comme envoyé, si l'équipe a trouvé sans aide.") + "</p>"
             + "</div>";
           $("btn-big-send").addEventListener("click", function () { sendHint(active, up.hint.id, true); });
+          $("btn-skip-hint").addEventListener("click", function () { skipHint(active, up.hint.id); });
         }
         function renderNow() {
           var ch = channels[active];
@@ -1677,7 +1719,7 @@
           var ch = channels[active];
           var team = teamOf(active);
           var up = nextHint(ch, elapsedMs(ch));
-          var key = active + ":" + editMode + ":" + editingId + ":" + hints.map(function (h) { return h.id + "," + h.minute + "," + h.label + "," + h.text; }).join(";") + ":" + Object.keys(ch.sentIds).sort().join(",") + ":" + (up ? up.hint.id + ":" + up.due : "-");
+          var key = active + ":" + editMode + ":" + editingId + ":" + hints.map(function (h) { return h.id + "," + h.minute + "," + h.label + "," + h.text; }).join(";") + ":" + Object.keys(ch.sentIds).sort().join(",") + ":" + Object.keys(ch.skippedIds || {}).sort().join(",") + ":" + (up ? up.hint.id + ":" + up.due : "-");
           if (!force && key === lastTrameKey) return;
           lastTrameKey = key;
           var list = sortedHints();
@@ -1687,9 +1729,10 @@
           var html = "";
           list.forEach(function (h) {
             var sent = !!ch.sentIds[h.id];
+            var skipped = !!(ch.skippedIds && ch.skippedIds[h.id]);
             var isNext = up && up.hint.id === h.id;
             var border = isNext ? (up.due ? "#ef4444" : col) : "#3a3222";
-            html += '<li class="trame-item"' + (isNext ? ' data-next-row="1"' : "") + ' style="border-color:' + border + ";opacity:" + (sent && !isNext ? "0.62" : "1") + '">';
+            html += '<li class="trame-item"' + (isNext ? ' data-next-row="1"' : "") + ' style="border-color:' + border + ";opacity:" + ((sent || skipped) && !isNext ? "0.62" : "1") + '">';
             if (editingId === h.id) {
               html += '<form class="edit-form" data-edit-form="' + h.id + '">'
                 + '<div class="row2"><input type="number" min="0" max="60" class="w-min" data-edit-minute value="' + h.minute + '" aria-label="Minute du repère" />'
@@ -1703,6 +1746,7 @@
                 + '<p class="hint-body">' + esc(h.text)
                 + (isNext ? '<span class="hint-flag" style="color:#f5a623">' + (up.due ? "À envoyer maintenant" : "Prochain à envoyer") + "</span>" : "")
                 + (sent ? '<span class="hint-flag" style="color:' + col + '">Envoyé</span>' : "")
+                + (skipped && !sent ? '<span class="hint-flag" style="color:#a99e86">Passé — non envoyé</span>' : "")
                 + "</p>"
                 + '<div class="hint-actions">'
                 + '<button type="button" class="round-btn send" data-send="' + h.id + '" style="background:' + col + '" aria-label="Envoyer l’indice ' + esc(h.label) + " pour " + esc(team.pourLabel) + '" title="Envoyer sur l’écran">' + ICON_SEND + "</button>"
@@ -1722,7 +1766,7 @@
               var id = parseInt(b.getAttribute("data-sent"), 10);
               var c = channels[active];
               if (c.sentIds[id]) delete c.sentIds[id];
-              else { c.sentIds[id] = true; c.cursorId = id; }
+              else { c.sentIds[id] = true; if (c.skippedIds) delete c.skippedIds[id]; c.cursorId = id; }
               publishChannel(active);
               renderAll();
             });
@@ -1734,7 +1778,7 @@
             b.addEventListener("click", function () {
               var id = parseInt(b.getAttribute("data-del"), 10);
               hints = hints.filter(function (h) { return h.id !== id; });
-              TEAMS.forEach(function (t) { delete channels[t.channel].sentIds[id]; });
+              TEAMS.forEach(function (t) { delete channels[t.channel].sentIds[id]; if (channels[t.channel].skippedIds) delete channels[t.channel].skippedIds[id]; });
               if (editingId === id) editingId = null;
               renderAll();
             });
@@ -2063,6 +2107,7 @@
             s.title = h.label + " — " + h.text;
             s.style.left = "calc(" + (h.minute / 60 * 100) + "% - 1px)";
             if (ch.sentIds[h.id]) s.style.background = col;
+            else if (ch.skippedIds && ch.skippedIds[h.id]) s.style.background = "rgba(169,158,134,.35)";
             progressWrap.appendChild(s);
           });
         }
