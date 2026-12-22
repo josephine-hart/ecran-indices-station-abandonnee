@@ -449,18 +449,33 @@
         font-family: var(--font-narrow); font-size: .72rem; letter-spacing: .35em; color: var(--accent);
       }
       @media (min-width: 640px) { .hint-panel .panel-cap { font-size: .9rem; } }
-      .hint-panel .panel-text { margin: 0; font-family: var(--font-signage); font-weight: 700; line-height: 1.3; color: var(--text); font-size: 1.7rem; }
-      .hint-panel .panel-text.mid { font-size: 1.4rem; }
-      .hint-panel .panel-text.long { font-size: 1.15rem; }
+      /* Texte des indices sur l'écran joueurs : toujours en LETTRES CAPITALES
+         et bien gros pour être lu de loin. La taille de départ dépend de la
+         longueur de l'indice (classes posées par le script : short, mid,
+         long, xlong), puis le script la réduit encore si besoin pour que
+         l'indice entier tienne toujours dans le cadre, sans être coupé. */
+      .hint-panel .panel-text {
+        margin: 0; font-family: var(--font-signage); font-weight: 800; line-height: 1.22;
+        color: var(--text); text-transform: uppercase; letter-spacing: .01em;
+        overflow-wrap: break-word; font-size: 1.95rem;
+      }
+      .hint-panel .panel-text.short { font-size: 2.2rem; }
+      .hint-panel .panel-text.mid { font-size: 1.7rem; }
+      .hint-panel .panel-text.long { font-size: 1.45rem; }
+      .hint-panel .panel-text.xlong { font-size: 1.25rem; }
       @media (min-width: 640px) {
-        .hint-panel .panel-text { font-size: 2.6rem; }
-        .hint-panel .panel-text.mid { font-size: 2.2rem; }
-        .hint-panel .panel-text.long { font-size: 1.8rem; }
+        .hint-panel .panel-text { font-size: 3rem; }
+        .hint-panel .panel-text.short { font-size: 3.4rem; }
+        .hint-panel .panel-text.mid { font-size: 2.55rem; }
+        .hint-panel .panel-text.long { font-size: 2.15rem; }
+        .hint-panel .panel-text.xlong { font-size: 1.8rem; }
       }
       @media (min-width: 1024px) {
-        .hint-panel .panel-text { font-size: 3.2rem; }
-        .hint-panel .panel-text.mid { font-size: 2.6rem; }
-        .hint-panel .panel-text.long { font-size: 2.1rem; }
+        .hint-panel .panel-text { font-size: 3.6rem; }
+        .hint-panel .panel-text.short { font-size: 4.2rem; }
+        .hint-panel .panel-text.mid { font-size: 3rem; }
+        .hint-panel .panel-text.long { font-size: 2.55rem; }
+        .hint-panel .panel-text.xlong { font-size: 2.1rem; }
       }
       .player-idle {
         align-self: center; margin: 0; text-align: center;
@@ -531,21 +546,21 @@
       @media (min-width: 640px) { .fail-panel .fail-cap { font-size: .95rem; } }
       .fail-panel .fail-title {
         margin: 0; font-family: var(--font-signage); font-weight: 900; line-height: 1.05;
-        color: #fff; text-transform: uppercase; letter-spacing: .02em;
-        font-size: 2.4rem; text-shadow: 0 0 28px rgba(239, 68, 68, 0.8);
+        color: #fff; text-transform: uppercase; letter-spacing: .02em; overflow-wrap: break-word;
+        font-size: 2.6rem; text-shadow: 0 0 28px rgba(239, 68, 68, 0.8);
       }
       .fail-panel .fail-sub {
         margin: 14px 0 0; font-family: var(--font-signage); font-weight: 800; line-height: 1.2;
-        color: #fecaca; text-transform: uppercase; letter-spacing: .06em;
-        font-size: 1.5rem;
+        color: #fecaca; text-transform: uppercase; letter-spacing: .06em; overflow-wrap: break-word;
+        font-size: 1.7rem;
       }
       @media (min-width: 640px) {
-        .fail-panel .fail-title { font-size: 4rem; }
-        .fail-panel .fail-sub { font-size: 2.4rem; }
+        .fail-panel .fail-title { font-size: 4.4rem; }
+        .fail-panel .fail-sub { font-size: 2.7rem; }
       }
       @media (min-width: 1024px) {
-        .fail-panel .fail-title { font-size: 5.2rem; }
-        .fail-panel .fail-sub { font-size: 3.2rem; }
+        .fail-panel .fail-title { font-size: 5.8rem; }
+        .fail-panel .fail-sub { font-size: 3.6rem; }
       }
 
       /* ---------- Victoire de la mission (écran joueurs, Arrêt avant 60:00) ---------- */
@@ -566,11 +581,11 @@
       @media (min-width: 640px) { .win-panel .win-cap { font-size: .95rem; } }
       .win-panel .win-text {
         margin: 0; font-family: var(--font-signage); font-weight: 900; line-height: 1.15;
-        color: #fff; letter-spacing: .01em;
-        font-size: 2rem; text-shadow: 0 0 28px rgba(47, 191, 113, 0.8);
+        color: #fff; letter-spacing: .01em; text-transform: uppercase; overflow-wrap: break-word;
+        font-size: 2.2rem; text-shadow: 0 0 28px rgba(47, 191, 113, 0.8);
       }
-      @media (min-width: 640px) { .win-panel .win-text { font-size: 3.2rem; } }
-      @media (min-width: 1024px) { .win-panel .win-text { font-size: 4rem; } }
+      @media (min-width: 640px) { .win-panel .win-text { font-size: 3.6rem; } }
+      @media (min-width: 1024px) { .win-panel .win-text { font-size: 4.6rem; } }
 
       /* ---------- Défaite en challenge (écran joueurs de l'équipe perdante, arrêt croisé) ---------- */
       .player.mission-defeat { box-shadow: inset 0 0 0 6px rgba(249, 115, 22, 0.9), inset 0 0 80px rgba(249, 115, 22, 0.25); }
@@ -590,11 +605,11 @@
       @media (min-width: 640px) { .defeat-panel .defeat-cap { font-size: .95rem; } }
       .defeat-panel .defeat-text {
         margin: 0; font-family: var(--font-signage); font-weight: 900; line-height: 1.15;
-        color: #fff; letter-spacing: .01em;
-        font-size: 2rem; text-shadow: 0 0 28px rgba(249, 115, 22, 0.75);
+        color: #fff; letter-spacing: .01em; text-transform: uppercase; overflow-wrap: break-word;
+        font-size: 2.2rem; text-shadow: 0 0 28px rgba(249, 115, 22, 0.75);
       }
-      @media (min-width: 640px) { .defeat-panel .defeat-text { font-size: 3.2rem; } }
-      @media (min-width: 1024px) { .defeat-panel .defeat-text { font-size: 4rem; } }
+      @media (min-width: 640px) { .defeat-panel .defeat-text { font-size: 3.6rem; } }
+      @media (min-width: 1024px) { .defeat-panel .defeat-text { font-size: 4.6rem; } }
 
       /* ---------- Code d'accès ---------- */
       .gate {
@@ -2661,6 +2676,25 @@
           if (ch.status === "idle") return "EN ATTENTE DU DÉPART…";
           return "RESTEZ ATTENTIFS…";
         }
+        /* Ajustement de la taille du texte d'un panneau joueurs : si le
+           contenu dépasse la hauteur du cadre, la police des textes donnés
+           est réduite par petits pas jusqu'à ce que tout tienne en entier
+           dans le cadre (jamais coupé, jamais de défilement nécessaire). */
+        function fitPanelText(panel, textEls) {
+          if (!panel || !textEls || !textEls.length) return;
+          var guard = 0;
+          while (panel.scrollHeight > panel.clientHeight + 1 && guard < 40) {
+            var shrunk = false;
+            for (var i = 0; i < textEls.length; i++) {
+              var el = textEls[i];
+              if (!el) continue;
+              var cur = parseFloat(window.getComputedStyle(el).fontSize);
+              if (cur > 13) { el.style.fontSize = Math.max(13, cur * 0.93) + "px"; shrunk = true; }
+            }
+            if (!shrunk) break;
+            guard++;
+          }
+        }
         /* Garde anti-récursion : renderPlayer termine par tickPlayer, qui
            rappelle renderPlayer quand aucun indice n'est affiché — sans cette
            garde, les deux s'appelaient en boucle jusqu'à dépasser la pile
@@ -2702,6 +2736,7 @@
                 + " TEMPS ÉCOULÉ</p>"
                 + '<p class="fail-title">Échec de la mission</p>'
                 + '<p class="fail-sub">Vous êtes recalés.</p></div>';
+              fitPanelText(playerFill.querySelector(".fail-panel"), [playerFill.querySelector(".fail-title"), playerFill.querySelector(".fail-sub")]);
             } else if (victory) {
               /* Le message de victoire dépend du mode : en Classique
                  (canal 3), la version courte ; en challenge, la version
@@ -2712,16 +2747,23 @@
               playerFill.innerHTML = '<div class="win-panel" role="alert">'
                 + '<p class="win-cap">MISSION RÉUSSIE</p>'
                 + '<p class="win-text">' + winText + "</p></div>";
+              fitPanelText(playerFill.querySelector(".win-panel"), [playerFill.querySelector(".win-text")]);
             } else if (defeat) {
               playerFill.innerHTML = '<div class="defeat-panel" role="alert">'
                 + '<p class="defeat-cap">CHALLENGE TERMINÉ</p>'
                 + '<p class="defeat-text">Malheureusement, vous avez échoué. Vos adversaires ont gagné.</p></div>';
+              fitPanelText(playerFill.querySelector(".defeat-panel"), [playerFill.querySelector(".defeat-text")]);
             } else if (ch.currentText) {
-              var sizeClass = ch.currentText.length > 140 ? "long" : ch.currentText.length > 80 ? "mid" : "";
+              /* Taille de départ selon la longueur de l'indice : très gros
+                 pour un indice court, un peu moins gros quand il s'allonge,
+                 pour qu'il tienne toujours en entier dans le cadre. */
+              var hintLen = ch.currentText.length;
+              var sizeClass = hintLen > 200 ? "xlong" : hintLen > 140 ? "long" : hintLen > 90 ? "mid" : hintLen > 50 ? "" : "short";
               playerFill.innerHTML = '<div class="hint-panel"><p class="panel-cap">'
                 + '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>'
                 + " INFORMATION CANDIDATS</p>"
                 + '<p class="panel-text ' + sizeClass + '">' + esc(ch.currentText) + "</p></div>";
+              fitPanelText(playerFill.querySelector(".hint-panel"), [playerFill.querySelector(".panel-text")]);
             } else {
               playerFill.innerHTML = '<p class="player-idle">' + esc(playerIdleText(ch, finished)) + "</p>";
             }
@@ -2946,6 +2988,12 @@
         });
         document.addEventListener("keydown", function (e) {
           if (e.key === "Escape" && view.kind === "joueurs") showRegie();
+        });
+        /* Si la fenêtre change de taille (rotation de la tablette, plein
+           écran…), on réaffiche le panneau joueurs pour recalculer la
+           taille du texte et garder l'indice entier dans le cadre. */
+        window.addEventListener("resize", function () {
+          if (view.kind === "joueurs") renderPlayer(true);
         });
 
         /* ================= Liaisons régie ================= */
