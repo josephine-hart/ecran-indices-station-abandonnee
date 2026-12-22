@@ -305,6 +305,22 @@
       .spot-countdown.due { color: var(--zone-red); }
       .all-sent { margin-top: 20px; border-radius: var(--radius); background: var(--surface-2); padding: 16px; font-size: .92rem; color: var(--dim); }
 
+      /* ---------- Indices généraux (sans repère d'heure, envoi au choix) ---------- */
+      .general-box { margin-top: 20px; border: 1px solid var(--border); background: var(--surface-2); border-radius: var(--radius); padding: 16px; }
+      .general-head { display: flex; align-items: center; gap: 12px; }
+      .general-box .general-label { margin: 0; font-size: .72rem; letter-spacing: .2em; color: var(--dim); }
+      .general-box .general-help { margin: 4px 0 0; font-size: .85rem; color: var(--dim); }
+      .general-item {
+        margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+        border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 10px 12px;
+      }
+      .general-text { flex: 1 1 220px; min-width: 0; margin: 0; font-size: 1rem; font-weight: 500; line-height: 1.4; }
+      .btn-general-send {
+        flex: none; display: inline-flex; align-items: center; gap: 6px;
+        border: 0; border-radius: 999px; padding: 9px 16px; min-height: 44px;
+        font-weight: 800; font-size: .95rem; color: #000;
+      }
+
       /* ---------- En ce moment / personnalisé ---------- */
       .now-box { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 16px; }
       .now-label { margin: 0; font-size: .72rem; letter-spacing: .2em; color: var(--dim); }
@@ -625,6 +641,7 @@
             <div class="progress-fill" id="progress-fill"></div>
           </div>
           <div class="timer-btns" id="timer-btns"></div>
+          <div id="general-zone"></div>
           <div id="spotlight-zone"></div>
           <div class="now-box">
             <p class="now-label" id="now-label">EN CE MOMENT SUR L'ÉCRAN</p>
@@ -744,6 +761,82 @@
         ];
         var nextHintId = 24;
 
+        /* Indices généraux : indices par défaut, SANS repère d'heure.
+           Ils ne font pas partie de la trame : le game master les envoie
+           quand il le décide, depuis la zone « Indices généraux » de la
+           régie, placée juste sous le chronomètre. Liste identique pour
+           tous les canaux ; l'envoi vise le canal actif.
+           La liste se modifie et s'allonge directement dans la régie
+           (bouton « Modifier » de la zone) : elle est conservée sur
+           l'appareil (stockage local) et synchronisée via Firebase,
+           exactement comme les Scores, pour la retrouver sur les
+           autres appareils. */
+        var GENERAL_HINTS = [
+          { id: "g1", text: "Observez bien partout." },
+          { id: "g2", text: "La lampe UV ne vous servira plus." },
+          { id: "g3", text: "Le puzzle ne vous servira que quand vous aurez réuni toutes les pièces à la fin de la mission." }
+        ];
+        var generalUpdatedAt = 0;
+        var GENERAL_KEY = "station-abandonnee-2:indices-generaux";
+        function loadLocalGeneralHints() {
+          try {
+            var raw = window.localStorage.getItem(GENERAL_KEY);
+            if (!raw) return;
+            var p = JSON.parse(raw);
+            if (p && Array.isArray(p.list)) {
+              var clean = [];
+              p.list.forEach(function (e) {
+                if (e && typeof e.text === "string" && e.text.trim()) {
+                  clean.push({ id: typeof e.id === "string" && e.id ? e.id : "g" + Date.now() + "-" + clean.length, text: e.text });
+                }
+              });
+              /* Liste conservée telle quelle, même vide : si tous les
+                 indices généraux ont été supprimés, ils ne reviennent pas. */
+              GENERAL_HINTS = clean;
+              generalUpdatedAt = typeof p.updatedAt === "number" ? p.updatedAt : 0;
+            }
+          } catch (e) { /* stockage indisponible : la liste par défaut reste */ }
+        }
+        function saveLocalGeneralHints() {
+          try {
+            window.localStorage.setItem(GENERAL_KEY, JSON.stringify({ updatedAt: generalUpdatedAt, list: GENERAL_HINTS }));
+          } catch (e) { /* best-effort */ }
+        }
+        loadLocalGeneralHints();
+        function newGeneralId() {
+          return "g" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1000000);
+        }
+        function touchGeneralHints() {
+          generalUpdatedAt = Date.now();
+          saveLocalGeneralHints();
+          publishGeneralHints();
+        }
+        function publishGeneralHints() {
+          if (!firebaseReady || !firebaseSetFn || !firebaseGeneralRef) return;
+          if (view.kind === "joueurs") return; // un écran joueurs ne publie jamais
+          try {
+            var p = firebaseSetFn(firebaseGeneralRef, { updatedAt: generalUpdatedAt, list: GENERAL_HINTS });
+            if (p && p.catch) p.catch(function () { /* hors ligne : le local continue */ });
+          } catch (e) { /* repli local */ }
+        }
+        function applyRemoteGeneralHints(data) {
+          if (!data || typeof data !== "object" || !Array.isArray(data.list)) return;
+          var upd = typeof data.updatedAt === "number" ? data.updatedAt : 0;
+          if (upd && generalUpdatedAt && upd <= generalUpdatedAt) return;
+          var clean = [];
+          data.list.forEach(function (e) {
+            if (e && typeof e.text === "string" && e.text.trim()) {
+              clean.push({ id: typeof e.id === "string" && e.id ? e.id : newGeneralId(), text: e.text });
+            }
+          });
+          /* Même vide, la liste reçue fait foi (suppression partout). */
+          GENERAL_HINTS = clean;
+          if (upd) generalUpdatedAt = upd;
+          saveLocalGeneralHints();
+          lastGeneralKey = "__re__";
+          if (view.kind === "regie" && typeof renderGeneralHints === "function") renderGeneralHints();
+        }
+
         function makeChannel() {
           return {
             status: "idle",           // idle | running | paused
@@ -853,6 +946,7 @@
         var firebaseDb = null;
         var firebaseRefs = {};
         var firebaseScoresRef = null;
+        var firebaseGeneralRef = null;
         var firebaseSetFn = null;
         var firebaseReady = false;
         var remoteCache = {};        // channel -> dernier état reçu
@@ -983,9 +1077,13 @@
                   firebaseRefs[t.channel] = dbMod.ref(firebaseDb, FIREBASE_ROOT + "/canaux/" + t.channel);
                 });
                 firebaseScoresRef = dbMod.ref(firebaseDb, FIREBASE_ROOT + "/scores");
+                firebaseGeneralRef = dbMod.ref(firebaseDb, FIREBASE_ROOT + "/indices-generaux");
                 firebaseReady = true;
                 dbMod.onValue(firebaseScoresRef, function (snapshot) {
                   try { applyRemoteScores(snapshot.val()); } catch (e) { /* ignore */ }
+                }, function () { /* erreur d'écoute : repli local */ });
+                dbMod.onValue(firebaseGeneralRef, function (snapshot) {
+                  try { applyRemoteGeneralHints(snapshot.val()); } catch (e) { /* ignore */ }
                 }, function () { /* erreur d'écoute : repli local */ });
                 TEAMS.forEach(function (t) {
                   dbMod.onValue(firebaseRefs[t.channel], function (snapshot) {
@@ -1718,13 +1816,13 @@
         var glanceEl = $("glance"), btnChallenge = $("btn-challenge"), btnPauseBoth = $("btn-pause-both"), noticeEl = $("notice");
         var tabsEl = $("tabs"), chronoBig = $("chrono-big"), chronoRest = $("chrono-rest");
         var progressWrap = $("progress-wrap"), progressFill = $("progress-fill");
-        var timerBtns = $("timer-btns"), spotlightZone = $("spotlight-zone");
+        var timerBtns = $("timer-btns"), spotlightZone = $("spotlight-zone"), generalZone = $("general-zone");
         var nowLabel = $("now-label"), nowText = $("now-text"), btnClear = $("btn-clear");
         var customForm = $("custom-form"), customInput = $("custom-input"), customError = $("custom-error");
         var trameTitle = $("trame-title"), trameSub = $("trame-sub"), trameList = $("trame-list"), addZone = $("add-zone");
         var logZone = $("log-zone"), logTitle = $("log-title"), logList = $("log-list");
         var soundSwitch = $("sound-switch"), soundOn = $("sound-icon-on"), soundOff = $("sound-icon-off");
-        var lastSpotKey = "__init__", lastTrameKey = "__init__", lastLogKey = "__init__", lastGlanceKey = "__init__", lastTabsKey = "__init__", lastBtnsKey = "__init__";
+        var lastSpotKey = "__init__", lastTrameKey = "__init__", lastLogKey = "__init__", lastGlanceKey = "__init__", lastTabsKey = "__init__", lastBtnsKey = "__init__", lastGeneralKey = "__init__";
 
         function glanceHTML() {
           var html = "";
@@ -1854,6 +1952,114 @@
             + "</div>";
           $("btn-big-send").addEventListener("click", function () { sendHint(active, up.hint.id, true); });
           $("btn-skip-hint").addEventListener("click", function () { skipHint(active, up.hint.id); });
+        }
+        /* Zone « Indices généraux » : juste sous les boutons du
+           chronomètre, à côté de la case « Prochain indice », pour être
+           atteignable tout de suite sans descendre dans la page. Chaque
+           indice a son bouton « Envoyer » : l'envoi affiche le texte sur
+           l'écran du canal actif (même chemin que l'indice personnalisé :
+           pushToScreen sans id de trame), donc il ne marque aucun indice
+           de la trame comme envoyé, ne déplace pas le curseur du
+           « prochain indice » et ne compte pas dans le nombre d'indices
+           envoyés des Scores (réservé au gros bouton « Envoyer
+           l'indice », comme pour les envois depuis la trame).
+           Le bouton « Modifier » de la zone ouvre l'édition sur place :
+           corriger un texte, en supprimer un, ou en ajouter un nouveau.
+           Chaque changement est conservé et synchronisé (voir
+           touchGeneralHints), sans republication du site. */
+        var generalEditMode = false;
+        var editingGeneralId = null;
+        function renderGeneralHints() {
+          var team = teamOf(active);
+          var key = active + ":" + generalEditMode + ":" + editingGeneralId + ":" + GENERAL_HINTS.map(function (g) { return g.id + "," + g.text; }).join(";");
+          if (key === lastGeneralKey) return;
+          lastGeneralKey = key;
+          var col = colorOf(team);
+          var html = '<div class="general-box">'
+            + '<div class="general-head"><p class="general-label">INDICES GÉNÉRAUX — À ENVOYER QUAND TU VEUX</p>'
+            + '<button type="button" class="btn-edit-toggle" id="btn-general-edit-toggle" aria-pressed="' + generalEditMode + '">' + ICON_PENCIL + "<span>" + (generalEditMode ? "Terminer" : "Modifier la liste") + "</span></button></div>"
+            + '<p class="general-help">Aucune heure prévue pour ces indices : tu les envoies au moment que tu choisis, sur l\u2019écran ' + (team.color ? "de " + esc(team.name) : "joueurs") + ".</p>";
+          if (!GENERAL_HINTS.length) {
+            html += '<p class="general-help" style="margin-top:10px">La liste est vide pour le moment. Appuie sur « Modifier la liste » pour ajouter un indice général.</p>';
+          }
+          GENERAL_HINTS.forEach(function (g) {
+            if (generalEditMode && editingGeneralId === g.id) {
+              html += '<div class="general-item"><form class="edit-form" data-general-edit-form="' + esc(g.id) + '" style="flex:1 1 auto;min-width:0">'
+                + '<input type="text" class="grow" data-general-edit-text value="' + esc(g.text) + '" aria-label="Texte de l\u2019indice général" />'
+                + '<div class="row2"><button type="submit" class="mini-btn save">Enregistrer</button><button type="button" class="mini-btn" data-general-edit-cancel>Annuler</button></div>'
+                + '<p class="form-error" data-general-edit-error hidden></p></form></div>';
+            } else {
+              html += '<div class="general-item"><p class="general-text">' + esc(g.text) + "</p>"
+                + '<button type="button" class="btn-general-send" data-general="' + esc(g.id) + '" style="background:' + col + '" aria-label="Envoyer l\u2019indice général « ' + esc(g.text) + " » pour " + esc(team.pourLabel) + '">' + ICON_SEND + " Envoyer</button>"
+                + (generalEditMode
+                  ? '<span class="hint-actions"><button type="button" class="round-btn" data-general-edit="' + esc(g.id) + '" aria-label="Modifier cet indice général">' + ICON_PENCIL + '</button><button type="button" class="round-btn" data-general-del="' + esc(g.id) + '" style="color:#ef4444" aria-label="Supprimer cet indice général">' + ICON_TRASH + "</button></span>"
+                  : "")
+                + "</div>";
+            }
+          });
+          if (generalEditMode) {
+            html += '<form class="add-form" id="general-add-form"><p class="add-title">＋ Ajouter un indice général</p>'
+              + '<div class="row2"><input type="text" class="grow" id="general-add-text" placeholder="Texte du nouvel indice général…" aria-label="Texte du nouvel indice général" />'
+              + '<button type="submit" class="btn-add">Ajouter</button></div>'
+              + '<p class="form-error" id="general-add-error" role="alert" hidden></p></form>';
+          }
+          html += "</div>";
+          generalZone.innerHTML = html;
+          /* Liaisons */
+          var toggle = $("btn-general-edit-toggle");
+          if (toggle) toggle.addEventListener("click", function () {
+            generalEditMode = !generalEditMode;
+            editingGeneralId = null;
+            renderAll();
+          });
+          Array.prototype.forEach.call(generalZone.querySelectorAll("[data-general]"), function (b) {
+            b.addEventListener("click", function () {
+              var id = b.getAttribute("data-general");
+              var found = null;
+              GENERAL_HINTS.forEach(function (g) { if (g.id === id) found = g; });
+              if (found) { pushToScreen(active, found.text, null); renderAll(); }
+            });
+          });
+          Array.prototype.forEach.call(generalZone.querySelectorAll("[data-general-edit]"), function (b) {
+            b.addEventListener("click", function () { editingGeneralId = b.getAttribute("data-general-edit"); renderAll(); });
+          });
+          Array.prototype.forEach.call(generalZone.querySelectorAll("[data-general-del]"), function (b) {
+            b.addEventListener("click", function () {
+              var id = b.getAttribute("data-general-del");
+              GENERAL_HINTS = GENERAL_HINTS.filter(function (g) { return g.id !== id; });
+              if (editingGeneralId === id) editingGeneralId = null;
+              touchGeneralHints();
+              renderAll();
+            });
+          });
+          var editForm = generalZone.querySelector("[data-general-edit-form]");
+          if (editForm) {
+            editForm.addEventListener("submit", function (ev) {
+              ev.preventDefault();
+              var id = editForm.getAttribute("data-general-edit-form");
+              var text = editForm.querySelector("[data-general-edit-text]").value.trim();
+              var err = editForm.querySelector("[data-general-edit-error]");
+              if (!text) { err.textContent = "Le texte de l'indice ne peut pas être vide."; err.hidden = false; return; }
+              GENERAL_HINTS.forEach(function (g) { if (g.id === id) g.text = text; });
+              editingGeneralId = null;
+              touchGeneralHints();
+              renderAll();
+            });
+            var cancel = editForm.querySelector("[data-general-edit-cancel]");
+            if (cancel) cancel.addEventListener("click", function () { editingGeneralId = null; renderAll(); });
+          }
+          var addForm = $("general-add-form");
+          if (addForm) {
+            addForm.addEventListener("submit", function (ev) {
+              ev.preventDefault();
+              var text = $("general-add-text").value.trim();
+              var err = $("general-add-error");
+              if (!text) { err.textContent = "Écris le texte du nouvel indice général."; err.hidden = false; return; }
+              GENERAL_HINTS.push({ id: newGeneralId(), text: text });
+              touchGeneralHints();
+              renderAll();
+            });
+          }
         }
         function renderNow() {
           var ch = channels[active];
@@ -2281,6 +2487,7 @@
             renderGlance(false);
             renderTabs();
             renderTimerBtns();
+            renderGeneralHints();
             renderSpotlight(false);
             renderNow();
             renderTrame(false);
