@@ -417,6 +417,15 @@
       }
       @media (min-width: 640px) { .station-sign p { font-size: 2.2rem; } }
       @media (min-width: 1024px) { .station-sign p { font-size: 3rem; } }
+      /* Écran joueurs uniquement : quand le canal affiché est une équipe,
+         le panneau « Station Abandonnée » (bordure, halo et lettres) prend
+         la couleur de l'équipe. Le mode Classique garde l'ambre habituel.
+         Les classes team-verde / team-bleue sont posées sur .player par
+         le script, selon le canal affiché. */
+      .player.team-verde .station-sign { border-color: var(--team-green); box-shadow: 0 0 32px rgba(47, 191, 113, .25); }
+      .player.team-verde .station-sign p { color: var(--team-green); text-shadow: 0 0 18px rgba(47, 191, 113, .55); }
+      .player.team-bleue .station-sign { border-color: var(--team-blue); box-shadow: 0 0 32px rgba(62, 155, 255, .25); }
+      .player.team-bleue .station-sign p { color: var(--team-blue); text-shadow: 0 0 18px rgba(62, 155, 255, .55); }
       .player-team { margin-top: 8px; text-align: center; }
       .player-team span {
         display: inline-block; border-radius: 999px; padding: 4px 16px;
@@ -2811,6 +2820,13 @@
           var victory = (!finished && !!ch.victory);
           var defeat = (!finished && !victory && !!ch.defeat);
           playerTeam.hidden = !team.color;
+          /* Couleur d'équipe sur tout l'écran joueurs : le panneau
+             « Station Abandonnée » (via les classes CSS ci-dessus) et le
+             chronomètre (dans tickPlayer) s'affichent en vert ou en bleu
+             selon le canal ; en Classique, aucune classe, couleurs
+             habituelles. */
+          playerRoot.classList.toggle("team-verde", team.css === "verde");
+          playerRoot.classList.toggle("team-bleue", team.css === "bleue");
           if (team.color) {
             playerTeamName.textContent = team.name.toUpperCase();
             playerTeamName.style.background = team.color;
@@ -2900,7 +2916,13 @@
           }
           playerCap.textContent = finished ? "MISSION TERMINÉE" : victory ? "MISSION RÉUSSIE" : defeat ? "MISSION TERMINÉE" : "TEMPS RESTANT";
           playerClock.textContent = fmtClock(remaining);
-          var clockColor = finished ? "#ef4444" : victory ? "#2fbf71" : defeat ? "#f97316" : warnLevel ? "#ef4444" : zoneColor(zoneOf(el));
+          /* Couleur des chiffres du chronomètre : en temps normal, la
+             couleur de l'équipe affichée (verte ou bleue) ; en Classique,
+             la couleur de zone habituelle. Les états d'alerte et de fin
+             de partie gardent leurs couleurs : rouge dès 10 puis 5
+             minutes restantes (avec le cadre rouge), rouge à l'échec,
+             vert à la victoire, orange à la défaite en challenge. */
+          var clockColor = finished ? "#ef4444" : victory ? "#2fbf71" : defeat ? "#f97316" : warnLevel ? "#ef4444" : (teamOf(view.channel).color || zoneColor(zoneOf(el)));
           playerClock.style.color = clockColor;
           playerClock.style.textShadow = "0 0 26px " + clockColor;
           playerClock.setAttribute("aria-label", "Temps restant " + fmtClock(remaining));
