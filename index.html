@@ -124,6 +124,60 @@
         border: 1px solid var(--accent); background: transparent; color: var(--accent);
         border-radius: 999px; padding: 7px 14px; font-size: .88rem; font-weight: 700; min-height: 38px;
       }
+      /* ---------- Onglets principaux : Régie / Scores ---------- */
+      .main-tabs { margin-top: 20px; display: flex; gap: 8px; }
+      .main-tab {
+        flex: 1 1 0; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+        border-radius: var(--radius); padding: 12px 16px; min-height: 52px;
+        font-family: var(--font-signage); font-size: 1.05rem; font-weight: 800; letter-spacing: .02em;
+      }
+      .main-tab.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+      /* ---------- Scores ---------- */
+      .scores-box {
+        margin-top: 16px; border: 1px solid var(--border); background: var(--surface);
+        border-radius: var(--radius); padding: 16px;
+      }
+      .scores-intro { margin: 0; font-size: .92rem; color: var(--dim); }
+      .scores-grid { margin-top: 16px; display: grid; grid-template-columns: 1fr; gap: 16px; }
+      @media (min-width: 760px) { .scores-grid { grid-template-columns: 1fr 1fr 1fr; } }
+      .score-col { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); padding: 12px; }
+      .score-col-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .score-col-head .badge { margin-bottom: 0; }
+      .score-count { font-size: .8rem; color: var(--dim); }
+      .btn-clear-scores {
+        margin-left: auto; border: 1px solid var(--border); background: transparent; color: var(--dim);
+        border-radius: 999px; padding: 5px 10px; font-size: .8rem; min-height: 32px;
+      }
+      .btn-clear-scores.confirm { background: var(--zone-red); border-color: var(--zone-red); color: #fff; font-weight: 700; }
+      .score-record-line { margin: 10px 0 0; font-size: .85rem; color: var(--dim); }
+      .score-record-line b { color: var(--zone-red); font-variant-numeric: tabular-nums; }
+      .score-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+      .score-item {
+        display: flex; align-items: center; gap: 10px;
+        border: 1px solid var(--border); background: var(--surface);
+        border-radius: 10px; padding: 10px 12px;
+      }
+      .score-item.record { border: 2px solid var(--zone-red); background: rgba(239, 68, 68, 0.10); }
+      .score-main { flex: 1 1 auto; min-width: 0; }
+      .score-time {
+        display: block; font-family: var(--font-signage); font-weight: 900; line-height: 1.1;
+        font-size: 1.55rem; font-variant-numeric: tabular-nums; color: var(--text);
+      }
+      .score-item.record .score-time { color: var(--zone-red); }
+      .score-meta { display: block; margin-top: 2px; font-size: .78rem; color: var(--dim); }
+      .record-tag {
+        display: inline-block; margin-left: 6px; border-radius: 999px; padding: 1px 8px;
+        background: var(--zone-red); color: #fff; font-size: .68rem; font-weight: 800; letter-spacing: .08em; vertical-align: middle;
+      }
+      .score-del {
+        flex: none; width: 36px; height: 36px; min-height: 36px; border-radius: 50%; padding: 0;
+        display: flex; align-items: center; justify-content: center;
+        border: 1px solid var(--border); background: transparent; color: var(--dim);
+      }
+      .score-empty { margin: 10px 0 0; font-size: .88rem; color: var(--dim); }
+      .score-saved-note { margin-top: 12px; font-size: .9rem; color: var(--accent); font-weight: 700; }
+
       /* ---------- Console du canal actif ---------- */
       .console-box {
         margin-top: 20px; border: 1px solid var(--border); background: var(--surface);
@@ -474,6 +528,17 @@
           <button type="button" class="btn-test-sound" id="btn-test-sound-regie">▶ Tester le son</button>
         </section>
 
+        <nav class="main-tabs" aria-label="Onglets de la régie">
+          <button type="button" class="main-tab on" id="main-tab-regie" aria-pressed="true">Régie</button>
+          <button type="button" class="main-tab" id="main-tab-scores" aria-pressed="false">Scores</button>
+        </nav>
+
+        <section class="scores-box" id="scores-box" aria-label="Scores des parties" hidden>
+          <p class="scores-intro">Quand une équipe termine, appuie sur le bouton « Arrêt » du chronomètre : le temps final arrive ici, avec le nombre d'indices envoyés pendant la partie, dans la liste du mode en cours. La Pause, elle, n'enregistre rien — elle sert juste à geler la partie en cas de souci, avant de la relancer. Le score le plus récent est en haut de chaque liste, et le record (le temps le plus court) est affiché en rouge.</p>
+          <p class="score-saved-note" id="score-saved-note" role="status" hidden></p>
+          <div class="scores-grid" id="scores-grid"></div>
+        </section>
+
         <section class="console-box" id="console-box" aria-label="Console du canal actif">
           <div class="tabs" role="tablist" aria-label="Choisir le canal" id="tabs"></div>
           <div class="chrono-row">
@@ -508,7 +573,7 @@
           </div>
         </section>
 
-        <section aria-label="Trame des indices">
+        <section aria-label="Trame des indices" id="trame-section">
           <div class="trame-head">
             <h2 id="trame-title">Trame — Station Abandonnée (23 indices)</h2>
             <button type="button" class="btn-edit-toggle" id="btn-edit-toggle" aria-pressed="false">
@@ -617,10 +682,76 @@
             screenSeq: 0,
             sentIds: {},              // hintId -> true
             cursorId: null,           // dernier indice sélectionné/envoyé : le « prochain » mis en avant est celui qui le suit dans la trame
+            spotSends: 0,             // nombre de fois où le bouton « Indice envoyé » (le gros bouton) a été utilisé pendant cette partie
             log: []                   // {text, at} plus récent d'abord
           };
         }
         var channels = { 3: makeChannel(), 1: makeChannel(), 2: makeChannel() };
+
+        /* ================= Scores =================
+           Une liste par mode : Classique (canal 3), Équipe verte (1),
+           Équipe bleue (2). Chaque entrée : {id, runId, ms, hints, at}.
+           Le plus récent est toujours en tête de liste (unshift + tri
+           par date décroissante à l'affichage). Le record d'une liste
+           est le temps le plus court : il est affiché en rouge.
+           Conservation : stockage local de l'appareil + synchronisation
+           Firebase (même projet que les canaux) pour retrouver les
+           scores sur les autres appareils de la régie. */
+        var SCORES_KEY = "station-abandonnee-2:scores";
+        var scoresData = { 3: [], 1: [], 2: [] };
+        var scoresUpdatedAt = 0;
+        var regieTab = "regie"; // "regie" | "scores"
+        var confirmClearScoresFor = null;
+        var lastScoreNote = "";
+        function loadLocalScores() {
+          try {
+            var raw = window.localStorage.getItem(SCORES_KEY);
+            if (!raw) return;
+            var p = JSON.parse(raw);
+            if (p && p.data) {
+              TEAMS.forEach(function (t) {
+                if (Array.isArray(p.data[t.channel])) scoresData[t.channel] = p.data[t.channel];
+              });
+              scoresUpdatedAt = typeof p.updatedAt === "number" ? p.updatedAt : 0;
+            }
+          } catch (e) { /* stockage indisponible : les scores restent en mémoire */ }
+        }
+        function saveLocalScores() {
+          try {
+            window.localStorage.setItem(SCORES_KEY, JSON.stringify({ updatedAt: scoresUpdatedAt, data: scoresData }));
+          } catch (e) { /* best-effort */ }
+        }
+        loadLocalScores();
+        /* Enregistre (ou met à jour) le score de la partie en cours d'un
+           canal. Une seule entrée par partie (runId) : si le chrono est
+           mis en pause, repris puis arrêté à nouveau, c'est le même
+           score qui est mis à jour, pas un doublon. */
+        function upsertScore(channel) {
+          var ch = channels[channel];
+          if (!ch || ch.status === "idle") return null;
+          var ms = elapsedMs(ch);
+          if (!(ms > 0)) return null;
+          var hints = ch.spotSends || 0;
+          var found = null;
+          scoresData[channel].forEach(function (e) { if (e.runId === ch.runId) found = e; });
+          if (found) {
+            found.ms = ms;
+            found.hints = hints;
+            found.at = Date.now();
+          } else {
+            found = { id: "s" + Date.now() + "-" + channel + "-" + ch.runId, runId: ch.runId, ms: ms, hints: hints, at: Date.now() };
+            scoresData[channel].unshift(found);
+          }
+          scoresData[channel].sort(function (a, b) { return b.at - a.at; });
+          scoresUpdatedAt = Date.now();
+          saveLocalScores();
+          publishScores();
+          var team = teamOf(channel);
+          lastScoreNote = "Score enregistré pour " + team.name + " : " + fmtClock(ms) + " · " + hints + (hints > 1 ? " indices envoyés" : " indice envoyé") + ".";
+          if (typeof renderScores === "function") renderScores();
+          return found;
+        }
+
         var soundEnabled = true;
         var active = 3;               // Classique par défaut : le plus souvent joué
         var view = { kind: "regie" }; // ou { kind: "joueurs", channel }
@@ -642,6 +773,7 @@
         var FIREBASE_ROOT = "cfss2s8do1nqvx";
         var firebaseDb = null;
         var firebaseRefs = {};
+        var firebaseScoresRef = null;
         var firebaseSetFn = null;
         var firebaseReady = false;
         var remoteCache = {};        // channel -> dernier état reçu
@@ -664,6 +796,7 @@
               runId: ch.runId || 0,
               sentIds: ch.sentIds || {},
               cursorId: ch.cursorId != null ? ch.cursorId : null,
+              spotSends: ch.spotSends || 0,
               updatedAt: Date.now()
             };
             var p = firebaseSetFn(firebaseRefs[channel], payload);
@@ -672,6 +805,27 @@
         }
         function publishAllChannels() {
           TEAMS.forEach(function (t) { publishChannel(t.channel); });
+        }
+        function publishScores() {
+          if (!firebaseReady || !firebaseSetFn || !firebaseScoresRef) return;
+          if (view.kind === "joueurs") return; // un écran joueurs ne publie jamais
+          try {
+            var p = firebaseSetFn(firebaseScoresRef, { updatedAt: scoresUpdatedAt, data: scoresData });
+            if (p && p.catch) p.catch(function () { /* hors ligne : le local continue */ });
+          } catch (e) { /* repli local */ }
+        }
+        function applyRemoteScores(data) {
+          if (!data || typeof data !== "object" || !data.data) return;
+          var upd = typeof data.updatedAt === "number" ? data.updatedAt : 0;
+          if (upd && scoresUpdatedAt && upd <= scoresUpdatedAt) return;
+          TEAMS.forEach(function (t) {
+            if (Array.isArray(data.data[t.channel])) {
+              scoresData[t.channel] = data.data[t.channel].slice().sort(function (a, b) { return b.at - a.at; });
+            }
+          });
+          if (upd) scoresUpdatedAt = upd;
+          saveLocalScores();
+          if (typeof renderScores === "function") renderScores();
         }
         function applyRemoteChannel(channel, data, isInitial) {
           if (!data || typeof data !== "object") return;
@@ -700,6 +854,7 @@
           if (typeof data.runId === "number") ch.runId = data.runId;
           if (data.sentIds && typeof data.sentIds === "object") ch.sentIds = data.sentIds;
           if (data.cursorId !== undefined) ch.cursorId = data.cursorId;
+          if (typeof data.spotSends === "number") ch.spotSends = data.spotSends;
           ch.screenSeq = remoteSeq;
           // Si le compteur repart en arrière (régie rechargée) ou réutilise la même
           // valeur pour un nouvel indice, recaler announcedSeq pour que l'annonce
@@ -742,7 +897,11 @@
                 TEAMS.forEach(function (t) {
                   firebaseRefs[t.channel] = dbMod.ref(firebaseDb, FIREBASE_ROOT + "/canaux/" + t.channel);
                 });
+                firebaseScoresRef = dbMod.ref(firebaseDb, FIREBASE_ROOT + "/scores");
                 firebaseReady = true;
+                dbMod.onValue(firebaseScoresRef, function (snapshot) {
+                  try { applyRemoteScores(snapshot.val()); } catch (e) { /* ignore */ }
+                }, function () { /* erreur d'écoute : repli local */ });
                 TEAMS.forEach(function (t) {
                   dbMod.onValue(firebaseRefs[t.channel], function (snapshot) {
                     try { handleRemoteSnapshot(t.channel, snapshot.val()); } catch (e) { /* ignore */ }
@@ -842,6 +1001,7 @@
         var ICON_TRASH = '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
         var ICON_PLAY = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
         var ICON_PAUSE = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>';
+        var ICON_STOP = '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
         var ICON_RESET = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
         var ICON_FLAG = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>';
         var ICON_CLOCK = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
@@ -1240,10 +1400,30 @@
           if (ch.status !== "running") return;
           ch.accumulated = elapsedMs(ch);
           ch.status = "paused";
+          /* Pause = simple gel de la partie (souci dans la salle, on
+             relance après). Elle n'enregistre RIEN dans les Scores :
+             seul le bouton « Arrêt » termine une partie. */
+          publishChannel(channel);
+        }
+        /* Bouton « Arrêt » : fin définitive de la partie (équipe qui a
+           gagné, ou mission terminée). C'est le SEUL geste qui envoie le
+           temps final — avec le nombre d'indices envoyés — dans l'onglet
+           Scores, dans la liste du canal en cours. Le chrono reste figé
+           sur le temps final jusqu'à la remise à zéro. Fonctionne que le
+           chrono tourne ou soit en pause (par exemple à 60:00). */
+        function stopGame(channel) {
+          var ch = channels[channel];
+          if (ch.status === "running") {
+            ch.accumulated = elapsedMs(ch);
+            ch.status = "paused";
+          }
+          if (ch.status === "paused") upsertScore(channel);
           publishChannel(channel);
         }
         function resetTimer(channel) {
           var ch = channels[channel];
+          /* La remise à zéro n'enregistre rien : seul le bouton
+             « Arrêt » envoie un temps dans les Scores. */
           ch.status = "idle";
           ch.accumulated = 0;
           ch.startedAt = 0;
@@ -1251,6 +1431,7 @@
           ch.currentHintId = null;
           ch.sentIds = {};
           ch.cursorId = null;
+          ch.spotSends = 0;
           ch.log = [];
           ch.screenSeq += 1;
           publishChannel(channel);
@@ -1273,10 +1454,14 @@
           if (ch.log.length > 60) ch.log.pop();
           publishChannel(channel);
         }
-        function sendHint(channel, hintId) {
+        function sendHint(channel, hintId, viaBigButton) {
           var h = null;
           for (var i = 0; i < hints.length; i++) if (hints[i].id === hintId) h = hints[i];
           if (!h) return;
+          /* Le compteur d'indices d'une partie ne compte que les envois
+             faits avec le gros bouton « Indice envoyé », comme demandé :
+             c'est ce nombre qui sera affiché à côté du score. */
+          if (viaBigButton) channels[channel].spotSends = (channels[channel].spotSends || 0) + 1;
           pushToScreen(channel, h.text, h.id);
           renderAll();
           scrollToNextRow();
@@ -1397,6 +1582,9 @@
           } else {
             html += '<button type="button" class="btn ghost" id="btn-pause">' + ICON_PAUSE + "Pause</button>";
           }
+          if (ch.status !== "idle") {
+            html += '<button type="button" class="btn danger" id="btn-stop">' + ICON_STOP + "Arrêt</button>";
+          }
           if (confirmResetFor === active) {
             html += '<button type="button" class="btn danger" id="btn-reset-confirm">' + ICON_RESET + "Confirmer la remise à zéro</button>";
             html += '<button type="button" class="btn quiet" id="btn-reset-cancel">Annuler</button>';
@@ -1407,6 +1595,7 @@
           var b;
           if ((b = $("btn-start"))) b.addEventListener("click", function () { primeAudio(); startTimer(active); renderAll(); });
           if ((b = $("btn-pause"))) b.addEventListener("click", function () { pauseTimer(active); renderAll(); });
+          if ((b = $("btn-stop"))) b.addEventListener("click", function () { stopGame(active); renderAll(); showScoreNote(); });
           if ((b = $("btn-reset-ask"))) b.addEventListener("click", function () { confirmResetFor = active; renderAll(); });
           if ((b = $("btn-reset-cancel"))) b.addEventListener("click", function () { confirmResetFor = null; renderAll(); });
           if ((b = $("btn-reset-confirm"))) b.addEventListener("click", function () { resetTimer(active); confirmResetFor = null; renderAll(); });
@@ -1436,7 +1625,7 @@
             + '<button type="button" class="btn-big-send" id="btn-big-send" style="background:' + (soon ? "#ef4444" : col) + '">' + ICON_SEND.replace('class="icon sm"', 'class="icon"') + " Indice envoyé</button>"
             + '<p class="spot-help">' + (team.color ? "Envoie cet indice sur l'écran de " + esc(team.name) + " et le marque comme envoyé." : "Envoie cet indice sur l'écran joueurs et le marque comme envoyé.") + "</p>"
             + "</div>";
-          $("btn-big-send").addEventListener("click", function () { sendHint(active, up.hint.id); });
+          $("btn-big-send").addEventListener("click", function () { sendHint(active, up.hint.id, true); });
         }
         function renderNow() {
           var ch = channels[active];
@@ -1569,6 +1758,104 @@
           });
           logList.innerHTML = html;
         }
+        /* ================= Onglet Scores ================= */
+        var scoresBox = $("scores-box"), scoresGrid = $("scores-grid"), scoreSavedNote = $("score-saved-note");
+        var consoleBoxEl = $("console-box"), trameSectionEl = $("trame-section");
+        var mainTabRegie = $("main-tab-regie"), mainTabScores = $("main-tab-scores");
+        function fmtScoreDate(at) {
+          var d = new Date(at);
+          var days = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+          var months = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+          var hh = ("0" + d.getHours()).slice(-2), mm = ("0" + d.getMinutes()).slice(-2);
+          return days[d.getDay()] + " " + d.getDate() + " " + months[d.getMonth()] + " · " + hh + ":" + mm;
+        }
+        function renderScores() {
+          if (!scoresGrid) return;
+          if (scoreSavedNote) {
+            scoreSavedNote.hidden = !lastScoreNote;
+            scoreSavedNote.textContent = lastScoreNote;
+          }
+          var html = "";
+          TEAMS.forEach(function (t) {
+            var list = (scoresData[t.channel] || []).slice().sort(function (a, b) { return b.at - a.at; });
+            var best = null;
+            list.forEach(function (e) { if (best === null || e.ms < best) best = e.ms; });
+            html += '<div class="score-col">'
+              + '<div class="score-col-head"><span class="badge ' + t.css + '">' + esc(t.name.toUpperCase()) + "</span>"
+              + '<span class="score-count">' + list.length + (list.length > 1 ? " parties" : " partie") + "</span>"
+              + (list.length ? '<button type="button" class="btn-clear-scores' + (confirmClearScoresFor === t.channel ? " confirm" : "") + '" data-clear-scores="' + t.channel + '">' + (confirmClearScoresFor === t.channel ? "Confirmer l'effacement" : "Tout effacer") + "</button>" : "")
+              + "</div>"
+              + (best !== null ? '<p class="score-record-line">Record : <b>' + fmtClock(best) + "</b> — le temps le plus court, en rouge dans la liste.</p>" : "");
+            if (!list.length) {
+              html += '<p class="score-empty">Aucun score pour le moment. Les temps des parties terminées arriveront ici tout seuls.</p>';
+            } else {
+              html += '<ul class="score-list">';
+              list.forEach(function (e) {
+                var isRecord = best !== null && e.ms === best;
+                html += '<li class="score-item' + (isRecord ? " record" : "") + '">'
+                  + '<span class="score-main"><span class="score-time">' + fmtClock(e.ms) + (isRecord ? '<span class="record-tag">RECORD</span>' : "") + "</span>"
+                  + '<span class="score-meta">' + esc(fmtScoreDate(e.at)) + " · " + (e.hints || 0) + ((e.hints || 0) > 1 ? " indices envoyés" : " indice envoyé") + "</span></span>"
+                  + '<button type="button" class="score-del" data-del-score="' + t.channel + ":" + esc(e.id) + '" aria-label="Supprimer ce score de ' + esc(t.name) + '" title="Supprimer ce score">' + ICON_TRASH + "</button>"
+                  + "</li>";
+              });
+              html += "</ul>";
+            }
+            html += "</div>";
+          });
+          scoresGrid.innerHTML = html;
+        }
+        function showScoreNote() {
+          if (!lastScoreNote) return;
+          renderScores();
+          if (noticeEl) {
+            noticeEl.textContent = lastScoreNote + " Retrouve-le dans l'onglet Scores.";
+            noticeEl.style.color = "var(--accent)";
+            noticeEl.hidden = false;
+          }
+        }
+        function setRegieTab(which) {
+          regieTab = which;
+          var scoresOn = which === "scores";
+          if (scoresBox) scoresBox.hidden = !scoresOn;
+          if (consoleBoxEl) consoleBoxEl.hidden = scoresOn;
+          if (trameSectionEl) trameSectionEl.hidden = scoresOn;
+          logZone.hidden = scoresOn || channels[active].log.length === 0;
+          if (mainTabRegie) { mainTabRegie.classList.toggle("on", !scoresOn); mainTabRegie.setAttribute("aria-pressed", scoresOn ? "false" : "true"); }
+          if (mainTabScores) { mainTabScores.classList.toggle("on", scoresOn); mainTabScores.setAttribute("aria-pressed", scoresOn ? "true" : "false"); }
+          if (scoresOn) renderScores();
+          else renderAll();
+        }
+        if (mainTabRegie) mainTabRegie.addEventListener("click", function () { setRegieTab("regie"); });
+        if (mainTabScores) mainTabScores.addEventListener("click", function () { setRegieTab("scores"); });
+        if (scoresGrid) scoresGrid.addEventListener("click", function (e) {
+          var del = e.target.closest("[data-del-score]");
+          if (del) {
+            var parts = del.getAttribute("data-del-score").split(":");
+            var chNum = parseInt(parts[0], 10);
+            var entryId = parts.slice(1).join(":");
+            scoresData[chNum] = (scoresData[chNum] || []).filter(function (en) { return en.id !== entryId; });
+            scoresUpdatedAt = Date.now();
+            saveLocalScores();
+            publishScores();
+            renderScores();
+            return;
+          }
+          var clr = e.target.closest("[data-clear-scores]");
+          if (clr) {
+            var cNum = parseInt(clr.getAttribute("data-clear-scores"), 10);
+            if (confirmClearScoresFor === cNum) {
+              scoresData[cNum] = [];
+              confirmClearScoresFor = null;
+              scoresUpdatedAt = Date.now();
+              saveLocalScores();
+              publishScores();
+            } else {
+              confirmClearScoresFor = cNum;
+            }
+            renderScores();
+          }
+        });
+
         function renderSound() {
           soundSwitch.setAttribute("aria-checked", soundEnabled ? "true" : "false");
           soundOn.hidden = !soundEnabled;
@@ -1623,6 +1910,13 @@
           });
         }
         function renderAll() {
+          if (view.kind === "regie" && regieTab === "scores") {
+            renderGlance(false);
+            renderScores();
+            renderSound();
+            tickClocks();
+            return;
+          }
           if (view.kind === "regie") {
             renderGlance(false);
             renderTabs();
@@ -1976,6 +2270,10 @@
             if (ch.status === "running" && elapsedMs(ch) >= TOTAL_MS) {
               ch.accumulated = TOTAL_MS;
               ch.status = "paused";
+              /* Chrono arrivé au bout (60:00) : il se fige, mais rien
+                 n'est enregistré tant que le game master n'appuie pas
+                 sur « Arrêt » — c'est lui qui termine la partie et
+                 envoie le temps (60:00) dans les Scores. */
               lastBtnsKey = "__re__";
               publishChannel(t.channel);
             }
