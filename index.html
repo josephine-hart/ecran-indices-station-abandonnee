@@ -201,6 +201,41 @@
       .score-empty { margin: 10px 0 0; font-size: .88rem; color: var(--dim); }
       .score-saved-note { margin-top: 12px; font-size: .9rem; color: var(--accent); font-weight: 700; }
 
+      /* ---------- Dernière partie jouée (mise en avant dans Scores) ---------- */
+      .latest-card {
+        margin-top: 16px; border: 2px solid var(--accent); border-radius: var(--radius);
+        background: linear-gradient(180deg, rgba(245,166,35,.14), rgba(245,166,35,.04)), var(--surface-2);
+        padding: 14px 16px; box-shadow: 0 0 18px rgba(245,166,35,.18);
+      }
+      .latest-label { margin: 0; font-size: .72rem; letter-spacing: .22em; color: var(--accent); font-weight: 800; }
+      .latest-row { margin-top: 8px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+      .latest-time { font-family: var(--font-signage); font-weight: 900; line-height: 1; font-size: 2.6rem; font-variant-numeric: tabular-nums; }
+      .latest-meta { font-size: .9rem; color: var(--dim); line-height: 1.5; }
+      .latest-meta b { color: var(--text); }
+
+      /* ---------- Nombre de parties jouées (Statistiques) ---------- */
+      .played-card {
+        border: 1px solid var(--border); border-radius: var(--radius);
+        background: var(--surface-2); padding: 18px; text-align: center;
+      }
+      .played-num { margin: 4px 0 0; font-family: var(--font-signage); font-weight: 900; line-height: 1; font-size: 3.4rem; color: var(--text); font-variant-numeric: tabular-nums; }
+      .played-help { margin: 8px auto 0; max-width: 34rem; font-size: .9rem; color: var(--dim); line-height: 1.5; }
+      .played-btns { margin-top: 12px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+      .btn-played-delta {
+        display: inline-flex; align-items: center; gap: 6px;
+        border: 1px solid var(--accent); background: transparent; color: var(--accent);
+        border-radius: 999px; padding: 9px 18px; font-size: .95rem; font-weight: 800; min-height: 44px;
+      }
+
+      /* ---------- Bouton « Effacer l'écran » mis en avant, juste sous Démarrer / Réinitialiser ---------- */
+      .clear-slot { margin-top: 10px; }
+      .btn-clear-main {
+        width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+        border: 2px solid var(--accent); background: rgba(245,166,35,.10); color: var(--accent);
+        border-radius: var(--radius); padding: 12px 16px; min-height: 52px;
+        font-family: var(--font-signage); font-size: 1.05rem; font-weight: 800; letter-spacing: .02em;
+      }
+
       /* ---------- Bilan réussite + rapports des meilleurs scores ---------- */
       .scores-overview { margin-top: 18px; display: flex; flex-direction: column; gap: 16px; }
       .success-card {
@@ -712,11 +747,12 @@
           <p class="scores-intro">Quand une équipe termine, appuie sur le bouton « Arrêt » du chronomètre : le temps final arrive ici, avec le nombre d'indices envoyés pendant la partie, dans la liste du mode en cours. La Pause, elle, n'enregistre rien — elle sert juste à geler la partie en cas de souci, avant de la relancer. Le score le plus récent est en haut de chaque liste, et le record (le temps le plus court) est affiché en rouge.</p>
           <p class="scores-intro" style="margin-top:8px">En mode challenge (Équipe verte contre Équipe bleue) : appuyer sur « Arrêt » sur le chronomètre d'une équipe arrête aussi le chronomètre de l'autre équipe. L'équipe sur laquelle tu as appuyé sur « Arrêt » est notée <b>gagnante</b>, et l'autre équipe est notée <b>perdante</b>, chacune dans sa liste ci-dessous, avec son temps au moment de l'arrêt.</p>
           <p class="score-saved-note" id="score-saved-note" role="status" hidden></p>
+          <div id="latest-score-zone"></div>
           <div class="scores-grid" id="scores-grid"></div>
         </section>
 
         <section class="scores-box" id="stats-box" aria-label="Statistiques et records" hidden>
-          <p class="scores-intro">Réussite = mission terminée avant 60:00. Un temps à 60:00 compte comme un échec. Le pourcentage de réussite et les rapports des meilleurs scores ci-dessous se calculent tout seuls à partir des parties enregistrées dans l'onglet Scores.</p>
+          <p class="scores-intro">Réussite = mission terminée avant 60:00. Un temps à 60:00 compte comme un échec. Les chiffres ci-dessous partent des totaux connus de la salle au 22 décembre 2026 (284 parties jouées, 36 % de réussite, record de 46:42) et se mettent à jour tout seuls à chaque nouvelle partie enregistrée dans l'onglet Scores.</p>
           <div class="scores-overview" id="scores-overview"></div>
         </section>
 
@@ -733,16 +769,18 @@
             <div class="progress-fill" id="progress-fill"></div>
           </div>
           <div class="timer-btns" id="timer-btns"></div>
+          <div class="clear-slot" id="clear-slot" hidden>
+            <button type="button" class="btn-clear-main" id="btn-clear">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+              Effacer l'écran
+            </button>
+          </div>
           <div id="spotlight-zone"></div>
           <div id="general-zone"></div>
           <div class="now-box">
             <p class="now-label" id="now-label">EN CE MOMENT SUR L'ÉCRAN</p>
             <div class="now-row">
               <p class="now-text" id="now-text">Aucun indice affiché.</p>
-              <button type="button" class="btn-clear" id="btn-clear" hidden>
-                <svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
-                Effacer l'écran
-              </button>
             </div>
             <form class="custom-form" id="custom-form">
               <input type="text" id="custom-input" placeholder="Indice personnalisé…" autocomplete="off" />
@@ -984,6 +1022,116 @@
           } catch (e) { /* best-effort */ }
         }
         loadLocalScores();
+
+        /* ================= Base de référence des statistiques =================
+           Valeurs réelles de la salle données par Jo le 22 décembre 2026 :
+           284 parties jouées en tout (celle du 22 décembre comprise),
+           36 % de réussite (soit 102 missions réussies sur 284) et un
+           record de tous les temps de 46 min 42 s. Ces totaux forment la
+           BASE : les statistiques affichées = base + les parties
+           enregistrées dans l'outil APRÈS la création de la base.
+           Les parties déjà enregistrées avant (leur identifiant est dans
+           baseIds, et leur date est antérieure à seededAt) sont donc
+           déjà comprises dans les 284 et ne sont jamais recomptées.
+           La base est conservée sur l'appareil et synchronisée via
+           Firebase (nœud « stats-base »), comme les Scores, pour que
+           toutes les régies voient les mêmes chiffres. Le nombre de
+           parties jouées peut être corrigé à la main dans l'onglet
+           « Statistiques et records » (boutons + / −) : la correction
+           modifie la base et devient la nouvelle référence. */
+        var STATS_BASE_KEY = "station-abandonnee-2:stats-base";
+        var STATS_BASE_DEFAULTS = { played: 284, wins: 102, recordMs: (46 * 60 + 42) * 1000 };
+        var statsBase = null;
+        var statsBaseUpdatedAt = 0;
+        var statsRemoteHasBase = false; // true dès qu'une base partagée existe côté Firebase
+        function loadLocalStatsBase() {
+          try {
+            var raw = window.localStorage.getItem(STATS_BASE_KEY);
+            if (!raw) return;
+            var p = JSON.parse(raw);
+            if (p && typeof p.played === "number" && typeof p.wins === "number" && typeof p.recordMs === "number") {
+              statsBase = {
+                played: p.played,
+                wins: p.wins,
+                recordMs: p.recordMs,
+                seededAt: typeof p.seededAt === "number" ? p.seededAt : 0,
+                baseIds: (p.baseIds && typeof p.baseIds === "object") ? p.baseIds : {}
+              };
+              statsBaseUpdatedAt = typeof p.updatedAt === "number" ? p.updatedAt : 0;
+            }
+          } catch (e) { /* stockage indisponible : la base sera recréée */ }
+        }
+        function saveLocalStatsBase() {
+          if (!statsBase) return;
+          try {
+            window.localStorage.setItem(STATS_BASE_KEY, JSON.stringify({
+              updatedAt: statsBaseUpdatedAt,
+              played: statsBase.played,
+              wins: statsBase.wins,
+              recordMs: statsBase.recordMs,
+              seededAt: statsBase.seededAt,
+              baseIds: statsBase.baseIds
+            }));
+          } catch (e) { /* best-effort */ }
+        }
+        loadLocalStatsBase();
+        /* Création de la base (une seule fois) : toutes les parties déjà
+           enregistrées à ce moment-là sont marquées comme déjà comprises
+           dans les 284, pour ne jamais les recompter ensuite. */
+        function seedStatsBase() {
+          if (statsBase) return;
+          var baseIds = {};
+          TEAMS.forEach(function (t) {
+            (scoresData[t.channel] || []).forEach(function (e) { if (e && e.id) baseIds[e.id] = true; });
+          });
+          statsBase = {
+            played: STATS_BASE_DEFAULTS.played,
+            wins: STATS_BASE_DEFAULTS.wins,
+            recordMs: STATS_BASE_DEFAULTS.recordMs,
+            seededAt: Date.now(),
+            baseIds: baseIds
+          };
+          statsBaseUpdatedAt = Date.now();
+          saveLocalStatsBase();
+          publishStatsBase();
+        }
+        seedStatsBase();
+        /* Une partie enregistrée compte EN PLUS de la base seulement si
+           elle n'y est pas déjà comprise : ni marquée dans baseIds, ni
+           datée d'avant la création de la base. */
+        function entryBeyondBase(e) {
+          if (!statsBase) return true;
+          if (statsBase.baseIds && statsBase.baseIds[e.id]) return false;
+          if (typeof e.at === "number" && statsBase.seededAt && e.at <= statsBase.seededAt) return false;
+          return true;
+        }
+        /* Statistiques globales = base + parties enregistrées ensuite. */
+        function combinedStats(all) {
+          var extraTotal = 0, extraWins = 0;
+          (all || []).forEach(function (e) {
+            if (!entryBeyondBase(e)) return;
+            extraTotal++;
+            if (isSuccessEntry(e)) extraWins++;
+          });
+          var basePlayed = statsBase ? statsBase.played : 0;
+          var baseWins = statsBase ? statsBase.wins : 0;
+          var total = basePlayed + extraTotal;
+          var successes = Math.min(baseWins + extraWins, total);
+          var failures = total - successes;
+          var rate = total ? Math.round((successes / total) * 100) : null;
+          return { total: total, successes: successes, failures: failures, rate: rate };
+        }
+        /* Record de tous les temps : le record historique de la base
+           (46:42) tient tant qu'aucune partie enregistrée dans l'outil
+           ne fait mieux ; un meilleur temps enregistré le remplace. */
+        function allTimeBestMs(entryBest) {
+          var best = entryBest ? entryBest.ms : null;
+          if (statsBase && typeof statsBase.recordMs === "number") {
+            if (best === null || statsBase.recordMs < best) best = statsBase.recordMs;
+          }
+          return best;
+        }
+
         /* Enregistre (ou met à jour) le score de la partie en cours d'un
            canal. Une seule entrée par partie (runId) : si le chrono est
            mis en pause, repris puis arrêté à nouveau, c'est le même
@@ -1041,6 +1189,7 @@
         var firebaseRefs = {};
         var firebaseScoresRef = null;
         var firebaseGeneralRef = null;
+        var firebaseStatsRef = null;
         var firebaseSetFn = null;
         var firebaseReady = false;
         var remoteCache = {};        // channel -> dernier état reçu
@@ -1096,6 +1245,39 @@
           });
           if (upd) scoresUpdatedAt = upd;
           saveLocalScores();
+          if (typeof renderScores === "function") renderScores();
+        }
+        function publishStatsBase() {
+          if (!statsBase) return;
+          if (!firebaseReady || !firebaseSetFn || !firebaseStatsRef) return;
+          if (view.kind === "joueurs") return; // un écran joueurs ne publie jamais
+          try {
+            var p = firebaseSetFn(firebaseStatsRef, {
+              updatedAt: statsBaseUpdatedAt,
+              played: statsBase.played,
+              wins: statsBase.wins,
+              recordMs: statsBase.recordMs,
+              seededAt: statsBase.seededAt,
+              baseIds: statsBase.baseIds
+            });
+            if (p && p.catch) p.catch(function () { /* hors ligne : le local continue */ });
+          } catch (e) { /* repli local */ }
+        }
+        function applyRemoteStatsBase(data) {
+          if (!data || typeof data !== "object") return;
+          if (typeof data.played !== "number" || typeof data.wins !== "number" || typeof data.recordMs !== "number") return;
+          statsRemoteHasBase = true; // une base partagée existe : ne pas l'écraser par la base locale
+          var upd = typeof data.updatedAt === "number" ? data.updatedAt : 0;
+          if (upd && statsBaseUpdatedAt && upd <= statsBaseUpdatedAt) return;
+          statsBase = {
+            played: data.played,
+            wins: data.wins,
+            recordMs: data.recordMs,
+            seededAt: typeof data.seededAt === "number" ? data.seededAt : 0,
+            baseIds: (data.baseIds && typeof data.baseIds === "object") ? data.baseIds : {}
+          };
+          if (upd) statsBaseUpdatedAt = upd;
+          saveLocalStatsBase();
           if (typeof renderScores === "function") renderScores();
         }
         function applyRemoteChannel(channel, data, isInitial) {
@@ -1182,10 +1364,22 @@
                 });
                 firebaseScoresRef = dbMod.ref(firebaseDb, FIREBASE_ROOT + "/scores");
                 firebaseGeneralRef = dbMod.ref(firebaseDb, FIREBASE_ROOT + "/indices-generaux");
+                firebaseStatsRef = dbMod.ref(firebaseDb, FIREBASE_ROOT + "/stats-base");
                 firebaseReady = true;
                 dbMod.onValue(firebaseScoresRef, function (snapshot) {
                   try { applyRemoteScores(snapshot.val()); } catch (e) { /* ignore */ }
                 }, function () { /* erreur d'écoute : repli local */ });
+                dbMod.onValue(firebaseStatsRef, function (snapshot) {
+                  try { applyRemoteStatsBase(snapshot.val()); } catch (e) { /* ignore */ }
+                }, function () { /* erreur d'écoute : repli local */ });
+                /* Si aucune base n'existe encore côté Firebase (premier
+                   appareil à ouvrir la nouvelle version), la base créée
+                   localement est publiée pour la partager avec les
+                   autres régies. On attend un court instant la réponse
+                   de Firebase pour ne pas écraser une base déjà partagée. */
+                window.setTimeout(function () {
+                  if (!statsRemoteHasBase && view.kind !== "joueurs") publishStatsBase();
+                }, 2000);
                 dbMod.onValue(firebaseGeneralRef, function (snapshot) {
                   try { applyRemoteGeneralHints(snapshot.val()); } catch (e) { /* ignore */ }
                 }, function () { /* erreur d'écoute : repli local */ });
@@ -1988,7 +2182,7 @@
         var tabsEl = $("tabs"), chronoBig = $("chrono-big"), chronoRest = $("chrono-rest");
         var progressWrap = $("progress-wrap"), progressFill = $("progress-fill");
         var timerBtns = $("timer-btns"), spotlightZone = $("spotlight-zone"), generalZone = $("general-zone");
-        var nowLabel = $("now-label"), nowText = $("now-text"), btnClear = $("btn-clear");
+        var nowLabel = $("now-label"), nowText = $("now-text"), btnClear = $("btn-clear"), clearSlot = $("clear-slot");
         var customForm = $("custom-form"), customInput = $("custom-input"), customError = $("custom-error");
         var trameTitle = $("trame-title"), trameSub = $("trame-sub"), trameList = $("trame-list"), addZone = $("add-zone");
         var logZone = $("log-zone"), logTitle = $("log-title"), logList = $("log-list");
@@ -2252,7 +2446,10 @@
           var team = teamOf(active);
           nowLabel.textContent = team.color ? "EN CE MOMENT SUR L'ÉCRAN — " + team.name.toUpperCase() : "EN CE MOMENT SUR L'ÉCRAN";
           nowText.textContent = ch.currentText ? ch.currentText : "Aucun indice affiché.";
-          btnClear.hidden = !ch.currentText;
+          /* Le bouton « Effacer l'écran » vit juste sous les boutons
+             Démarrer / Réinitialiser (zone clear-slot) : il n'apparaît
+             que quand un indice est affiché sur l'écran du canal. */
+          if (clearSlot) clearSlot.hidden = !ch.currentText;
           customInput.setAttribute("aria-label", "Indice personnalisé pour " + team.pourLabel);
         }
         function renderTrame(force) {
@@ -2381,6 +2578,7 @@
         }
         /* ================= Onglet Scores ================= */
         var scoresBox = $("scores-box"), scoresGrid = $("scores-grid"), scoreSavedNote = $("score-saved-note");
+        var latestScoreZone = $("latest-score-zone");
         var statsBox = $("stats-box");
         var consoleBoxEl = $("console-box"), trameSectionEl = $("trame-section");
         var mainTabRegie = $("main-tab-regie"), mainTabScores = $("main-tab-scores"), mainTabStats = $("main-tab-stats");
@@ -2444,13 +2642,16 @@
           if (!box) return;
           var now = Date.now();
           var all = allScoreEntries();
-          var globalStats = statsForEntries(all);
+          /* Statistiques globales : base de référence de la salle
+             (284 parties, 36 % au 22 décembre 2026) + les parties
+             enregistrées dans l'outil depuis. */
+          var globalStats = combinedStats(all);
 
           var html = "";
           /* --- Pourcentage de réussite --- */
           html += '<div class="success-card" aria-label="Pourcentage de réussite de la mission">';
           html += '<p class="success-label">POURCENTAGE DE RÉUSSITE DE LA MISSION</p>';
-          if (!all.length) {
+          if (!globalStats.total) {
             html += '<p class="success-pct">—</p>';
             html += '<p class="success-empty">Pas encore de partie terminée enregistrée.<br>Dès que tu appuies sur « Arrêt » à la fin d\'une partie, le pourcentage se calcule ici tout seul.</p>';
           } else {
@@ -2472,6 +2673,17 @@
           }
           html += '</div>';
 
+          /* --- Nombre de parties jouées (toute l'histoire de la salle) --- */
+          html += '<div class="played-card" aria-label="Nombre de parties jouées">';
+          html += '<p class="success-label">LA SALLE A ÉTÉ JOUÉE</p>';
+          html += '<p class="played-num">' + globalStats.total + ' fois</p>';
+          html += '<p class="played-help">Ce nombre compte toutes les parties de la salle, y compris celles d\'avant cet outil. Il augmente tout seul de 1 à chaque nouvelle partie enregistrée. Si le compte n\'est pas le bon, corrige-le à la main :</p>';
+          html += '<div class="played-btns">'
+            + '<button type="button" class="btn-played-delta" data-played-delta="-1">− Retirer 1 partie</button>'
+            + '<button type="button" class="btn-played-delta" data-played-delta="1">+ Ajouter 1 partie</button>'
+            + '</div>';
+          html += '</div>';
+
           /* --- Rapports des meilleurs scores --- */
           var weekStart = startOfWeekTs(now);
           var weekEnd = weekStart + 7 * 24 * 60 * 60 * 1000 - 1;
@@ -2481,20 +2693,40 @@
           var periods = [
             { key: "week", label: "MEILLEUR SCORE DE LA SEMAINE", sub: "Semaine du " + fmtShortDate(weekStart) + " au " + fmtShortDate(weekEnd), list: all.filter(function (e) { return e.at >= weekStart; }) },
             { key: "month", label: "MEILLEUR SCORE DU MOIS", sub: "Depuis le 1er " + monthNames[monthDate.getMonth()] + " " + monthDate.getFullYear(), list: all.filter(function (e) { return e.at >= monthStart; }) },
-            { key: "all", label: "MEILLEUR SCORE DE TOUS LES TEMPS", sub: "Depuis le tout premier score enregistré", list: all }
+            { key: "all", label: "MEILLEUR SCORE DE TOUS LES TEMPS", sub: "Depuis toujours — record historique de la salle compris", list: all }
           ];
           html += '<div><div class="reports-head"><h3>Rapports des meilleurs scores</h3><p>Le meilleur score = le temps le plus court parmi les missions réussies (avant 60:00).</p></div>';
           html += '<div class="reports-grid" style="margin-top:10px">';
           periods.forEach(function (p, idx) {
             var best = bestEntryFor(p.list);
             var st = statsForEntries(p.list);
-            html += '<article class="report-card' + (idx === 2 && best ? ' highlight' : '') + '">';
+            /* Tous les temps : le record historique de la salle (46:42,
+               base de référence) tient tant qu'aucune partie enregistrée
+               dans l'outil ne fait mieux. */
+            var isAll = p.key === "all";
+            var bestMs = isAll ? allTimeBestMs(best) : (best ? best.ms : null);
+            var bestIsBase = isAll && bestMs !== null && statsBase && bestMs === statsBase.recordMs && (!best || statsBase.recordMs <= best.ms);
+            html += '<article class="report-card' + (idx === 2 && bestMs !== null ? ' highlight' : '') + '">';
             html += '<p class="report-period">' + p.label + '</p><p class="report-sub">' + esc(p.sub) + '</p>';
-            if (!best) {
+            if (bestMs === null) {
               if (!p.list.length) {
                 html += '<p class="report-empty">Aucune partie terminée sur cette période pour le moment.</p>';
               } else {
                 html += '<p class="report-empty">Aucune mission réussie sur cette période (' + st.total + ' partie' + (st.total > 1 ? 's' : '') + ', ' + st.failures + ' à 60:00). Le meilleur score apparaîtra dès qu\'une équipe sortira avant 60:00.</p>';
+              }
+            } else if (bestIsBase) {
+              var remainingBase = TOTAL_MS - bestMs;
+              html += '<p class="report-time">' + fmtClock(bestMs) + ' <small>· ' + fmtClock(remainingBase) + ' d\'avance</small></p>';
+              html += '<p class="report-meta">Record historique de la salle, en place avant les parties enregistrées dans cet outil. Il sera remplacé dès qu\'une équipe enregistrée ici fera mieux.</p>';
+              if (p.list.length) {
+                html += '<ul class="report-breakdown">';
+                TEAMS.forEach(function (t) {
+                  var perMode = p.list.filter(function (e) { return e.channel === t.channel; });
+                  var perBest = bestEntryFor(perMode);
+                  html += '<li><span class="rb-team"><span class="rb-dot" style="background:' + colorOf(t) + '"></span>' + esc(t.name) + '</span>'
+                    + (perBest ? '<span class="rb-time">' + fmtClock(perBest.ms) + '</span>' : '<span class="rb-time rb-none">—</span>') + '</li>';
+                });
+                html += '</ul>';
               }
             } else {
               var remaining = TOTAL_MS - best.ms;
@@ -2516,12 +2748,36 @@
           html += '</div></div>';
           box.innerHTML = html;
         }
+        /* Encadré « Dernière partie jouée » : la partie la plus récente,
+           tous modes confondus, mise en avant en tête de l'onglet Scores.
+           Elle reste aussi dans la liste de son mode, comme les autres. */
+        function renderLatestScore() {
+          if (!latestScoreZone) return;
+          var all = allScoreEntries();
+          if (!all.length) { latestScoreZone.innerHTML = ""; return; }
+          var e = all[0];
+          var modeList = (scoresData[e.channel] || []);
+          var modeBest = null;
+          modeList.forEach(function (en) { if (en.outcome === "lose") return; if (en.ms >= TOTAL_MS) return; if (modeBest === null || en.ms < modeBest) modeBest = en.ms; });
+          var isRecord = modeBest !== null && e.ms === modeBest && e.outcome !== "lose";
+          var outcomeTag = e.outcome === "win" ? '<span class="win-tag">GAGNANTE</span>' : e.outcome === "lose" ? '<span class="lose-tag">PERDANTE</span>' : "";
+          var outcomeTxt = e.outcome === "win" ? "Gagnante — challenge" : e.outcome === "lose" ? "Perdante — challenge (arrêtée par la victoire de l'autre équipe)" : (e.ms >= TOTAL_MS ? "Échec — temps écoulé" : "Mission réussie");
+          latestScoreZone.innerHTML =
+            '<div class="latest-card" aria-label="Dernière partie jouée">'
+            + '<p class="latest-label">DERNIÈRE PARTIE JOUÉE</p>'
+            + '<div class="latest-row">'
+            + '<span class="latest-time">' + fmtClock(e.ms) + '</span>'
+            + '<span class="latest-meta"><span class="badge ' + e.team.css + '" style="margin-bottom:0">' + esc(e.team.name.toUpperCase()) + '</span>' + outcomeTag + (isRecord ? '<span class="record-tag">RECORD</span>' : '')
+            + '<br><b>' + esc(outcomeTxt) + '</b> · ' + esc(fmtScoreDate(e.at)) + ' · ' + (e.hints || 0) + ((e.hints || 0) > 1 ? ' indices envoyés' : ' indice envoyé')
+            + '</span></div></div>';
+        }
         function renderScores() {
           if (!scoresGrid) return;
           if (scoreSavedNote) {
             scoreSavedNote.hidden = !lastScoreNote;
             scoreSavedNote.textContent = lastScoreNote;
           }
+          renderLatestScore();
           renderScoresOverview();
           var html = "";
           TEAMS.forEach(function (t) {
@@ -2611,6 +2867,24 @@
             }
             renderScores();
           }
+        });
+
+        /* Correction manuelle du nombre de parties jouées (boutons + / −
+           de l'onglet « Statistiques et records ») : la correction
+           modifie la base de référence et devient la nouvelle base,
+           conservée et synchronisée comme le reste. */
+        var scoresOverviewEl = $("scores-overview");
+        if (scoresOverviewEl) scoresOverviewEl.addEventListener("click", function (e) {
+          var b = e.target.closest("[data-played-delta]");
+          if (!b || !statsBase) return;
+          var delta = parseInt(b.getAttribute("data-played-delta"), 10);
+          if (!delta) return;
+          statsBase.played = Math.max(0, statsBase.played + delta);
+          if (statsBase.wins > statsBase.played) statsBase.wins = statsBase.played;
+          statsBaseUpdatedAt = Date.now();
+          saveLocalStatsBase();
+          publishStatsBase();
+          renderScores();
         });
 
         function renderSound() {
