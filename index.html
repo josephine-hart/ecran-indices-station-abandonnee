@@ -98,6 +98,12 @@
         padding: 12px 16px; font-family: var(--font-signage); font-size: 1rem; font-weight: 800; letter-spacing: .02em;
         min-height: 48px;
       }
+      /* Grisé et non cliquable quand le canal actif est le mode Classique :
+         le départ challenge ne sert qu'aux équipes verte et bleue. */
+      .btn-challenge:disabled {
+        background: var(--surface-2); color: var(--dim); border: 2px solid var(--border);
+        opacity: 1; cursor: not-allowed;
+      }
       .btn-pause-both {
         margin-top: 8px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
         background: var(--surface-2); color: var(--text); border: 2px solid var(--accent); border-radius: var(--radius);
@@ -1980,6 +1986,10 @@
           glanceEl.innerHTML = glanceHTML();
           var anyTeamIdle = channels[1].status === "idle" || channels[2].status === "idle";
           btnChallenge.hidden = !anyTeamIdle;
+          /* En mode Classique (canal actif 3), le départ challenge ne
+             sert à rien : bouton grisé et désactivé. Sur un canal
+             challenge (verte ou bleue), il redevient actif. */
+          btnChallenge.disabled = (active === 3);
           if (anyTeamIdle) btnChallenge.innerHTML = ICON_FLAG + " Départ challenge — démarrer les deux équipes";
           if (btnPauseBoth) {
             var showPauseBoth = anyChallengeActive() && !(channels[1].result && channels[2].result);
