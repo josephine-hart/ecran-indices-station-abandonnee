@@ -1464,16 +1464,6 @@
           if (viaBigButton) channels[channel].spotSends = (channels[channel].spotSends || 0) + 1;
           pushToScreen(channel, h.text, h.id);
           renderAll();
-          scrollToNextRow();
-        }
-        /* Amène en tête de la liste l'indice suivant mis en avant, pour que le
-           game master le voie prêt à être envoyé juste après sa sélection. */
-        function scrollToNextRow() {
-          var row = trameList.querySelector("[data-next-row]");
-          if (!row || !row.scrollIntoView) return;
-          var smooth = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-          try { row.scrollIntoView({ block: "nearest", behavior: smooth ? "smooth" : "auto" }); }
-          catch (e) { row.scrollIntoView(); }
         }
 
         /* ================= Alertes aux heures des indices — régie uniquement =================
@@ -1687,7 +1677,6 @@
               else { c.sentIds[id] = true; c.cursorId = id; }
               publishChannel(active);
               renderAll();
-              scrollToNextRow();
             });
           });
           Array.prototype.forEach.call(trameList.querySelectorAll("[data-edit]"), function (b) {
