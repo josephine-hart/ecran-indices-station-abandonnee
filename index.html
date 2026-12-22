@@ -397,9 +397,12 @@
 
       /* ---------- Écran joueurs ---------- */
       .player {
-        min-height: 100vh; min-height: 100dvh; width: 100%;
+        height: 100vh; height: 100dvh; width: 100%; overflow: hidden;
         display: flex; flex-direction: column; padding: 12px 16px calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
       }
+      /* Écran joueurs affiché : la page elle-même ne peut pas défiler,
+         tout tient dans la fenêtre visible (tablette 10" en paysage). */
+      body.player-lock { overflow: hidden; }
       @media (min-width: 640px) { .player { padding-left: 32px; padding-right: 32px; } }
       @media (min-width: 1024px) { .player { padding-left: 48px; padding-right: 48px; } }
       .station-sign {
@@ -438,7 +441,7 @@
       @media (min-width: 640px) { .touch-prompt { font-size: 1rem; } }
       .player-fill { flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch; justify-content: center; padding: 12px 0; }
       .hint-panel {
-        width: 100%; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column;
+        width: 100%; max-height: 100%; overflow: hidden; display: flex; flex-direction: column;
         align-items: center; justify-content: center; text-align: center;
         border: 2px solid var(--border); border-radius: 6px; background: rgba(0,0,0,.7);
         padding: 16px 20px;
@@ -452,30 +455,33 @@
       /* Texte des indices sur l'écran joueurs : toujours en LETTRES CAPITALES
          et bien gros pour être lu de loin. La taille de départ dépend de la
          longueur de l'indice (classes posées par le script : short, mid,
-         long, xlong), puis le script la réduit encore si besoin pour que
-         l'indice entier tienne toujours dans le cadre, sans être coupé. */
+         long, xlong) ; elle est nettement relevée par rapport aux anciens
+         paliers, mais reste volontairement en dessous du maximum théorique :
+         le script (fitPanelText) la réduit ensuite si besoin, avec une marge
+         de sécurité, pour que l'indice entier — même le plus long — tienne
+         toujours dans le cadre visible, sans être coupé ni collé aux bords. */
       .hint-panel .panel-text {
         margin: 0; font-family: var(--font-signage); font-weight: 800; line-height: 1.22;
         color: var(--text); text-transform: uppercase; letter-spacing: .01em;
-        overflow-wrap: break-word; font-size: 1.95rem;
+        overflow-wrap: break-word; font-size: 2.05rem;
       }
-      .hint-panel .panel-text.short { font-size: 2.2rem; }
-      .hint-panel .panel-text.mid { font-size: 1.7rem; }
-      .hint-panel .panel-text.long { font-size: 1.45rem; }
-      .hint-panel .panel-text.xlong { font-size: 1.25rem; }
+      .hint-panel .panel-text.short { font-size: 2.35rem; }
+      .hint-panel .panel-text.mid { font-size: 1.8rem; }
+      .hint-panel .panel-text.long { font-size: 1.55rem; }
+      .hint-panel .panel-text.xlong { font-size: 1.35rem; }
       @media (min-width: 640px) {
-        .hint-panel .panel-text { font-size: 3rem; }
-        .hint-panel .panel-text.short { font-size: 3.4rem; }
-        .hint-panel .panel-text.mid { font-size: 2.55rem; }
-        .hint-panel .panel-text.long { font-size: 2.15rem; }
-        .hint-panel .panel-text.xlong { font-size: 1.8rem; }
+        .hint-panel .panel-text { font-size: 3.4rem; }
+        .hint-panel .panel-text.short { font-size: 3.9rem; }
+        .hint-panel .panel-text.mid { font-size: 2.9rem; }
+        .hint-panel .panel-text.long { font-size: 2.45rem; }
+        .hint-panel .panel-text.xlong { font-size: 2rem; }
       }
       @media (min-width: 1024px) {
-        .hint-panel .panel-text { font-size: 3.6rem; }
-        .hint-panel .panel-text.short { font-size: 4.2rem; }
-        .hint-panel .panel-text.mid { font-size: 3rem; }
-        .hint-panel .panel-text.long { font-size: 2.55rem; }
-        .hint-panel .panel-text.xlong { font-size: 2.1rem; }
+        .hint-panel .panel-text { font-size: 4rem; }
+        .hint-panel .panel-text.short { font-size: 4.7rem; }
+        .hint-panel .panel-text.mid { font-size: 3.4rem; }
+        .hint-panel .panel-text.long { font-size: 2.9rem; }
+        .hint-panel .panel-text.xlong { font-size: 2.35rem; }
       }
       .player-idle {
         align-self: center; margin: 0; text-align: center;
@@ -531,7 +537,7 @@
       /* ---------- Échec de la mission (écran joueurs, chrono à 0) ---------- */
       .player.mission-failed { box-shadow: inset 0 0 0 6px rgba(239, 68, 68, 0.9), inset 0 0 80px rgba(239, 68, 68, 0.28); }
       .fail-panel {
-        width: 100%; max-height: 100%; overflow-y: auto;
+        width: 100%; max-height: 100%; overflow: hidden;
         display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
         border: 3px solid #ef4444; border-radius: 6px;
         background: rgba(60, 4, 4, 0.88);
@@ -566,7 +572,7 @@
       /* ---------- Victoire de la mission (écran joueurs, Arrêt avant 60:00) ---------- */
       .player.mission-won { box-shadow: inset 0 0 0 6px rgba(47, 191, 113, 0.9), inset 0 0 80px rgba(47, 191, 113, 0.28); }
       .win-panel {
-        width: 100%; max-height: 100%; overflow-y: auto;
+        width: 100%; max-height: 100%; overflow: hidden;
         display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
         border: 3px solid #2fbf71; border-radius: 6px;
         background: rgba(4, 48, 28, 0.88);
@@ -590,7 +596,7 @@
       /* ---------- Défaite en challenge (écran joueurs de l'équipe perdante, arrêt croisé) ---------- */
       .player.mission-defeat { box-shadow: inset 0 0 0 6px rgba(249, 115, 22, 0.9), inset 0 0 80px rgba(249, 115, 22, 0.25); }
       .defeat-panel {
-        width: 100%; max-height: 100%; overflow-y: auto;
+        width: 100%; max-height: 100%; overflow: hidden;
         display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
         border: 3px solid #f97316; border-radius: 6px;
         background: rgba(56, 22, 4, 0.9);
@@ -2669,31 +2675,71 @@
         var playerCap = $("player-cap"), playerClock = $("player-clock"), playerBarFill = $("player-bar-fill");
         var touchPrompt = $("touch-prompt"), playerFill = $("player-fill");
         var warnBanner = $("warn-banner"), warnBannerText = $("warn-banner-text");
-        var announcedSeq = null, pendingChime = null, soundReady = false, playerChannelShown = null;
+        var announcedSeq = null, pendingChime = null, soundReady = false, playerChannelShown = null, lastWarnLevel = 0;
 
         function playerIdleText(ch, finished) {
           if (finished) return "LE DERNIER MÉTRO EST PARTI…";
           if (ch.status === "idle") return "EN ATTENTE DU DÉPART…";
           return "RESTEZ ATTENTIFS…";
         }
-        /* Ajustement de la taille du texte d'un panneau joueurs : si le
-           contenu dépasse la hauteur du cadre, la police des textes donnés
+        /* Ajustement de la taille du texte d'un panneau joueurs : la taille
+           de départ (classes CSS selon la longueur de l'indice) est relevée,
+           mais pas poussée au maximum théorique ; si le contenu dépasse le
+           cadre — en hauteur ou en largeur — la police des textes donnés
            est réduite par petits pas jusqu'à ce que tout tienne en entier
-           dans le cadre (jamais coupé, jamais de défilement nécessaire). */
+           dans la zone visible du panneau, avec une petite marge de
+           sécurité pour ne jamais être collé aux bords. Le panneau est en
+           débordement masqué : aucun défilement n'est possible. Ce calcul
+           est refait à chaque affichage, à chaque changement de niveau
+           d'alerte (le chronomètre grandit, la place diminue) et à chaque
+           redimensionnement ou changement d'orientation de la fenêtre. */
         function fitPanelText(panel, textEls) {
           if (!panel || !textEls || !textEls.length) return;
+          var pStyle = window.getComputedStyle(panel);
+          var padT = parseFloat(pStyle.paddingTop) || 0;
+          var padB = parseFloat(pStyle.paddingBottom) || 0;
+          var padL = parseFloat(pStyle.paddingLeft) || 0;
+          var padR = parseFloat(pStyle.paddingRight) || 0;
+          var margin = 8; // marge de sécurité entre le contenu et les bords du cadre
+          function overflows() {
+            if (panel.scrollHeight > panel.clientHeight + 1 || panel.scrollWidth > panel.clientWidth + 1) return true;
+            var pr = panel.getBoundingClientRect();
+            if (!pr.width || !pr.height) return false;
+            var topLimit = pr.top + padT + margin;
+            var bottomLimit = pr.bottom - padB - margin;
+            var leftLimit = pr.left + padL + margin;
+            var rightLimit = pr.right - padR - margin;
+            var kids = panel.children;
+            for (var i = 0; i < kids.length; i++) {
+              var r = kids[i].getBoundingClientRect();
+              if (!r.width && !r.height) continue;
+              if (r.top < topLimit - 0.5 || r.bottom > bottomLimit + 0.5 || r.left < leftLimit - 0.5 || r.right > rightLimit + 0.5) return true;
+            }
+            return false;
+          }
           var guard = 0;
-          while (panel.scrollHeight > panel.clientHeight + 1 && guard < 40) {
+          while (overflows() && guard < 60) {
             var shrunk = false;
             for (var i = 0; i < textEls.length; i++) {
               var el = textEls[i];
               if (!el) continue;
               var cur = parseFloat(window.getComputedStyle(el).fontSize);
-              if (cur > 13) { el.style.fontSize = Math.max(13, cur * 0.93) + "px"; shrunk = true; }
+              if (cur > 13) { el.style.fontSize = Math.max(13, cur * 0.94) + "px"; shrunk = true; }
             }
             if (!shrunk) break;
             guard++;
           }
+        }
+        /* Recalcule la taille du texte du panneau joueurs actuellement
+           affiché, quand la place disponible change sans que le contenu
+           change (niveau d'alerte, rotation, redimensionnement). */
+        function refitCurrentPanel() {
+          var panel = playerFill.querySelector(".hint-panel, .fail-panel, .win-panel, .defeat-panel");
+          if (!panel) return;
+          var nodes = panel.querySelectorAll(".panel-text, .fail-title, .fail-sub, .win-text, .defeat-text");
+          var els = [];
+          for (var i = 0; i < nodes.length; i++) els.push(nodes[i]);
+          if (els.length) fitPanelText(panel, els);
         }
         /* Garde anti-récursion : renderPlayer termine par tickPlayer, qui
            rappelle renderPlayer quand aucun indice n'est affiché — sans cette
@@ -2789,6 +2835,14 @@
           playerRoot.classList.toggle("mission-failed", finished);
           playerRoot.classList.toggle("mission-won", victory);
           playerRoot.classList.toggle("mission-defeat", defeat);
+          /* Le bandeau d'alerte (10 puis 5 minutes) agrandit le
+             chronomètre et réduit donc la place laissée au panneau :
+             dès que le niveau d'alerte change, on recalcule la taille
+             du texte pour qu'il continue de tenir en entier. */
+          if (warnLevel !== lastWarnLevel) {
+            lastWarnLevel = warnLevel;
+            refitCurrentPanel();
+          }
           warnBanner.hidden = warnLevel === 0;
           if (warnLevel) {
             warnBannerText.textContent = warnLevel === 2
@@ -2958,6 +3012,7 @@
           playerChannelShown = channel;
           viewRegie.hidden = true;
           viewJoueurs.hidden = false;
+          document.body.classList.add("player-lock");
           window.scrollTo(0, 0);
           try {
             if (document.documentElement.requestFullscreen) {
@@ -2973,6 +3028,7 @@
           storeView();
           viewJoueurs.hidden = true;
           viewRegie.hidden = false;
+          document.body.classList.remove("player-lock");
           if (wakeSentinel) { wakeSentinel.release().catch(function () {}); wakeSentinel = null; }
           try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* ignore */ }
           window.scrollTo(0, 0);
@@ -2989,12 +3045,23 @@
         document.addEventListener("keydown", function (e) {
           if (e.key === "Escape" && view.kind === "joueurs") showRegie();
         });
-        /* Si la fenêtre change de taille (rotation de la tablette, plein
-           écran…), on réaffiche le panneau joueurs pour recalculer la
-           taille du texte et garder l'indice entier dans le cadre. */
+        /* Si la fenêtre change de taille ou d'orientation (rotation de la
+           tablette, plein écran…), on réaffiche le panneau joueurs pour
+           recalculer la taille du texte et garder l'indice entier dans le
+           cadre visible, sans aucun défilement. Même recalcul une fois la
+           police d'affichage (Archivo) chargée : ses mesures remplacent
+           celles de la police de repli utilisée pendant le chargement. */
         window.addEventListener("resize", function () {
           if (view.kind === "joueurs") renderPlayer(true);
         });
+        window.addEventListener("orientationchange", function () {
+          if (view.kind === "joueurs") renderPlayer(true);
+        });
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(function () {
+            if (view.kind === "joueurs") renderPlayer(true);
+          }).catch(function () { /* police déjà prête ou API absente */ });
+        }
 
         /* ================= Liaisons régie ================= */
         glanceEl.addEventListener("click", function (e) {
@@ -3125,6 +3192,7 @@
           if (view.kind === "joueurs") {
             viewRegie.hidden = true;
             viewJoueurs.hidden = false;
+            document.body.classList.add("player-lock");
             announcedSeq = channels[view.channel].screenSeq;
             acquireWakeLock();
             renderPlayer(true);
