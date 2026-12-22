@@ -98,6 +98,13 @@
         padding: 12px 16px; font-family: var(--font-signage); font-size: 1rem; font-weight: 800; letter-spacing: .02em;
         min-height: 48px;
       }
+      .btn-pause-both {
+        margin-top: 8px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+        background: var(--surface-2); color: var(--text); border: 2px solid var(--accent); border-radius: var(--radius);
+        padding: 12px 16px; font-family: var(--font-signage); font-size: 1rem; font-weight: 800; letter-spacing: .02em;
+        min-height: 48px;
+      }
+      .btn-pause-both.resume { background: var(--accent); color: var(--on-accent); }
       .notice { margin-top: 8px; font-size: .9rem; color: var(--zone-red); }
 
       /* ---------- Section son ---------- */
@@ -170,6 +177,16 @@
         display: inline-block; margin-left: 6px; border-radius: 999px; padding: 1px 8px;
         background: var(--zone-red); color: #fff; font-size: .68rem; font-weight: 800; letter-spacing: .08em; vertical-align: middle;
       }
+      .win-tag {
+        display: inline-block; margin-left: 6px; border-radius: 999px; padding: 1px 8px;
+        background: #2fbf71; color: #000; font-size: .68rem; font-weight: 800; letter-spacing: .08em; vertical-align: middle;
+      }
+      .lose-tag {
+        display: inline-block; margin-left: 6px; border-radius: 999px; padding: 1px 8px;
+        background: var(--surface); color: var(--dim); border: 1px solid var(--border); font-size: .68rem; font-weight: 800; letter-spacing: .08em; vertical-align: middle;
+      }
+      .score-item.winner { border: 2px solid #2fbf71; }
+      .score-item.loser { opacity: .82; }
       .score-del {
         flex: none; width: 36px; height: 36px; min-height: 36px; border-radius: 50%; padding: 0;
         display: flex; align-items: center; justify-content: center;
@@ -567,6 +584,7 @@
         <section aria-label="Les équipes et le mode classique">
           <div class="glance" id="glance"></div>
           <button type="button" class="btn-challenge" id="btn-challenge" hidden></button>
+          <button type="button" class="btn-pause-both" id="btn-pause-both" hidden></button>
           <p class="notice" id="notice" role="status" hidden></p>
         </section>
 
@@ -587,6 +605,7 @@
 
         <section class="scores-box" id="scores-box" aria-label="Scores des parties" hidden>
           <p class="scores-intro">Quand une équipe termine, appuie sur le bouton « Arrêt » du chronomètre : le temps final arrive ici, avec le nombre d'indices envoyés pendant la partie, dans la liste du mode en cours. La Pause, elle, n'enregistre rien — elle sert juste à geler la partie en cas de souci, avant de la relancer. Le score le plus récent est en haut de chaque liste, et le record (le temps le plus court) est affiché en rouge.</p>
+          <p class="scores-intro" style="margin-top:8px">En mode challenge (Équipe verte contre Équipe bleue) : appuyer sur « Arrêt » sur le chronomètre d'une équipe arrête aussi le chronomètre de l'autre équipe. L'équipe sur laquelle tu as appuyé sur « Arrêt » est notée <b>gagnante</b>, et l'autre équipe est notée <b>perdante</b>, chacune dans sa liste ci-dessous, avec son temps au moment de l'arrêt.</p>
           <p class="scores-intro" style="margin-top:8px">Réussite = mission terminée avant 60:00. Un temps à 60:00 compte comme un échec. Le pourcentage et les rapports ci-dessous se calculent tout seuls à partir des parties enregistrées ici.</p>
           <p class="score-saved-note" id="score-saved-note" role="status" hidden></p>
           <div class="scores-overview" id="scores-overview"></div>
@@ -738,6 +757,7 @@
             skippedIds: {},           // hintId -> true : indices passés avec « Passer l'indice » (jamais affichés, jamais comptés comme envoyés)
             cursorId: null,           // dernier indice sélectionné/envoyé/passé : le « prochain » mis en avant est celui qui le suit dans la trame
             spotSends: 0,             // nombre de fois où le bouton « Envoyer l'indice » (le gros bouton) a été utilisé pendant cette partie ; un indice passé ne l'incrémente jamais
+            result: null,             // challenge uniquement : "win" (gagnante) ou "lose" (perdante) une fois la partie terminée par « Arrêt », sinon null
             log: []                   // {text, at} plus récent d'abord
           };
         }
@@ -781,20 +801,23 @@
            canal. Une seule entrée par partie (runId) : si le chrono est
            mis en pause, repris puis arrêté à nouveau, c'est le même
            score qui est mis à jour, pas un doublon. */
-        function upsertScore(channel) {
+        function upsertScore(channel, outcome) {
           var ch = channels[channel];
           if (!ch || ch.status === "idle") return null;
           var ms = elapsedMs(ch);
           if (!(ms > 0)) return null;
           var hints = ch.spotSends || 0;
+          var result = outcome || ch.result || null;
           var found = null;
           scoresData[channel].forEach(function (e) { if (e.runId === ch.runId) found = e; });
           if (found) {
             found.ms = ms;
             found.hints = hints;
             found.at = Date.now();
+            if (result) found.outcome = result;
           } else {
             found = { id: "s" + Date.now() + "-" + channel + "-" + ch.runId, runId: ch.runId, ms: ms, hints: hints, at: Date.now() };
+            if (result) found.outcome = result;
             scoresData[channel].unshift(found);
           }
           scoresData[channel].sort(function (a, b) { return b.at - a.at; });
@@ -802,7 +825,8 @@
           saveLocalScores();
           publishScores();
           var team = teamOf(channel);
-          lastScoreNote = "Score enregistré pour " + team.name + " : " + fmtClock(ms) + " · " + hints + (hints > 1 ? " indices envoyés" : " indice envoyé") + ".";
+          var outcomeTxt = result === "win" ? " — GAGNANTE" : result === "lose" ? " — PERDANTE" : "";
+          lastScoreNote = "Score enregistré pour " + team.name + outcomeTxt + " : " + fmtClock(ms) + " · " + hints + (hints > 1 ? " indices envoyés" : " indice envoyé") + ".";
           if (typeof renderScores === "function") renderScores();
           return found;
         }
@@ -853,6 +877,7 @@
               skippedIds: ch.skippedIds || {},
               cursorId: ch.cursorId != null ? ch.cursorId : null,
               spotSends: ch.spotSends || 0,
+              result: ch.result || null,
               updatedAt: Date.now()
             };
             var p = firebaseSetFn(firebaseRefs[channel], payload);
@@ -913,6 +938,8 @@
           else if (!ch.skippedIds) ch.skippedIds = {};
           if (data.cursorId !== undefined) ch.cursorId = data.cursorId;
           if (typeof data.spotSends === "number") ch.spotSends = data.spotSends;
+          if (data.result === "win" || data.result === "lose" || data.result === null) ch.result = data.result;
+          else if (!ch.result) ch.result = null;
           ch.screenSeq = remoteSeq;
           // Si le compteur repart en arrière (régie rechargée) ou réutilise la même
           // valeur pour un nouvel indice, recaler announcedSeq pour que l'annonce
@@ -1453,10 +1480,45 @@
           var ch = channels[channel];
           if (ch.status === "running") return;
           if (elapsedMs(ch) >= TOTAL_MS) { ch.accumulated = 0; }
-          if (ch.status === "idle") { ch.runId += 1; }
+          if (ch.status === "idle") { ch.runId += 1; ch.result = null; }
           ch.startedAt = Date.now();
           ch.status = "running";
           publishChannel(channel);
+        }
+        function isChallengeChannel(channel) { return channel === 1 || channel === 2; }
+        function otherChallengeChannel(channel) { return channel === 1 ? 2 : 1; }
+        /* Pause / reprise des DEUX salles du challenge en même temps.
+           Choix laissé au game master, en plus de la Pause de chaque
+           salle séparément : ce bouton gèle les deux chronomètres
+           d'un coup, puis les relance ensemble. Comme toute pause,
+           il n'enregistre rien dans les Scores. Une salle qui n'a pas
+           encore démarré (idle) n'est jamais démarrée par ce bouton. */
+        function anyChallengeRunning() { return channels[1].status === "running" || channels[2].status === "running"; }
+        function anyChallengePaused() { return channels[1].status === "paused" || channels[2].status === "paused"; }
+        function anyChallengeActive() { return channels[1].status !== "idle" || channels[2].status !== "idle"; }
+        function pauseBothTeams() {
+          [1, 2].forEach(function (c) {
+            var ch = channels[c];
+            if (ch.status === "running") { ch.accumulated = elapsedMs(ch); ch.status = "paused"; publishChannel(c); }
+          });
+        }
+        function resumeBothTeams() {
+          [1, 2].forEach(function (c) {
+            var ch = channels[c];
+            if (ch.status === "paused") {
+              if (ch.result) return; // partie déjà terminée par « Arrêt » : on ne la relance pas
+              if (elapsedMs(ch) >= TOTAL_MS) return;
+              ch.startedAt = Date.now();
+              ch.status = "running";
+              publishChannel(c);
+            }
+          });
+        }
+        function togglePauseBothTeams() {
+          primeAudio();
+          if (anyChallengeRunning()) pauseBothTeams();
+          else if (anyChallengePaused()) resumeBothTeams();
+          renderAll();
         }
         function pauseTimer(channel) {
           var ch = channels[channel];
@@ -1480,8 +1542,61 @@
             ch.accumulated = elapsedMs(ch);
             ch.status = "paused";
           }
-          if (ch.status === "paused") upsertScore(channel);
+          if (ch.status !== "paused") { publishChannel(channel); return; }
+          /* Mode Classique : comportement inchangé, seul ce canal est arrêté. */
+          if (!isChallengeChannel(channel)) {
+            upsertScore(channel);
+            publishChannel(channel);
+            return;
+          }
+          /* Mode challenge : l'équipe sur laquelle on appuie sur « Arrêt »
+             est la GAGNANTE, l'autre équipe est la PERDANTE — jamais
+             l'inverse. Appuyer sur « Arrêt » chez la gagnante arrête
+             donc aussi le chronomètre de l'autre salle, et les deux
+             résultats partent dans les Scores.
+             Si le résultat de ce challenge est déjà décidé (par exemple
+             on réappuie sur « Arrêt » chez l'équipe perdante, déjà
+             arrêtée automatiquement), on ne renverse jamais le
+             résultat : gagnante et perdante restent celles du premier
+             « Arrêt ». */
+          var otherChannel = otherChallengeChannel(channel);
+          var other = channels[otherChannel];
+          var alreadyDecided = (ch.result === "win" && other.result === "lose") || (ch.result === "lose" && other.result === "win");
+          if (alreadyDecided) {
+            var winChannel = ch.result === "win" ? channel : otherChannel;
+            var loseChannel = winChannel === channel ? otherChannel : channel;
+            var winEntry2 = upsertScore(winChannel, "win");
+            var loseEntry2 = channels[loseChannel].status === "paused" ? upsertScore(loseChannel, "lose") : null;
+            publishChannel(channel);
+            publishChannel(otherChannel);
+            if (winEntry2 && loseEntry2) {
+              lastScoreNote = "Challenge déjà terminé — " + teamOf(winChannel).name + " GAGNANTE : " + fmtClock(winEntry2.ms) + " · " + teamOf(loseChannel).name + " PERDANTE : " + fmtClock(loseEntry2.ms) + ".";
+            }
+            if (typeof renderScores === "function") renderScores();
+            return;
+          }
+          ch.result = "win";
+          var winnerEntry = upsertScore(channel, "win");
+          var loserEntry = null;
+          if (other.status !== "idle") {
+            if (other.status === "running") {
+              other.accumulated = elapsedMs(other);
+              other.status = "paused";
+            }
+            other.result = "lose";
+            loserEntry = upsertScore(otherChannel, "lose");
+          }
           publishChannel(channel);
+          publishChannel(otherChannel);
+          /* Note récapitulative claire, gagnante d'abord. */
+          var winnerTeam = teamOf(channel);
+          var loserTeam = teamOf(otherChannel);
+          if (winnerEntry && loserEntry) {
+            lastScoreNote = "Challenge terminé — " + winnerTeam.name + " GAGNANTE : " + fmtClock(winnerEntry.ms) + " · " + loserTeam.name + " PERDANTE : " + fmtClock(loserEntry.ms) + " (son chronomètre a été arrêté en même temps).";
+          } else if (winnerEntry) {
+            lastScoreNote = "Score enregistré pour " + winnerTeam.name + " — GAGNANTE : " + fmtClock(winnerEntry.ms) + ".";
+          }
+          if (typeof renderScores === "function") renderScores();
         }
         function resetTimer(channel) {
           var ch = channels[channel];
@@ -1496,6 +1611,7 @@
           ch.skippedIds = {};
           ch.cursorId = null;
           ch.spotSends = 0;
+          ch.result = null;
           ch.log = [];
           ch.screenSeq += 1;
           publishChannel(channel);
@@ -1592,7 +1708,7 @@
         }
 
         /* ================= RÉGIE — rendu ================= */
-        var glanceEl = $("glance"), btnChallenge = $("btn-challenge"), noticeEl = $("notice");
+        var glanceEl = $("glance"), btnChallenge = $("btn-challenge"), btnPauseBoth = $("btn-pause-both"), noticeEl = $("notice");
         var tabsEl = $("tabs"), chronoBig = $("chrono-big"), chronoRest = $("chrono-rest");
         var progressWrap = $("progress-wrap"), progressFill = $("progress-fill");
         var timerBtns = $("timer-btns"), spotlightZone = $("spotlight-zone");
@@ -1625,7 +1741,7 @@
           var key = TEAMS.map(function (t) {
             var ch = channels[t.channel];
             var nx = nextHint(ch, elapsedMs(ch));
-            return t.channel + ":" + ch.status + ":" + (nx ? nx.hint.id + (nx.due ? "d" : "") : "-") + ":" + (active === t.channel);
+            return t.channel + ":" + ch.status + ":" + (ch.result || "-") + ":" + (nx ? nx.hint.id + (nx.due ? "d" : "") : "-") + ":" + (active === t.channel);
           }).join("|");
           if (!force && key === lastGlanceKey) { tickClocks(); return; }
           lastGlanceKey = key;
@@ -1633,6 +1749,17 @@
           var anyTeamIdle = channels[1].status === "idle" || channels[2].status === "idle";
           btnChallenge.hidden = !anyTeamIdle;
           if (anyTeamIdle) btnChallenge.innerHTML = ICON_FLAG + " Départ challenge — démarrer les deux équipes";
+          if (btnPauseBoth) {
+            var showPauseBoth = anyChallengeActive() && !(channels[1].result && channels[2].result);
+            btnPauseBoth.hidden = !showPauseBoth;
+            if (showPauseBoth) {
+              var running = anyChallengeRunning();
+              btnPauseBoth.classList.toggle("resume", !running);
+              btnPauseBoth.innerHTML = running
+                ? ICON_PAUSE + " Pause des deux équipes — verte et bleue ensemble"
+                : ICON_PLAY + " Reprendre les deux équipes — verte et bleue ensemble";
+            }
+          }
         }
         function renderTabs() {
           var key = String(active);
@@ -1648,7 +1775,7 @@
         }
         function renderTimerBtns() {
           var ch = channels[active];
-          var key = ch.status + ":" + (confirmResetFor === active) + ":" + active;
+          var key = ch.status + ":" + (confirmResetFor === active) + ":" + active + ":" + channels[1].status + ":" + channels[2].status;
           if (key === lastBtnsKey) return;
           lastBtnsKey = key;
           var html = "";
@@ -1656,6 +1783,13 @@
             html += '<button type="button" class="btn primary" id="btn-start">' + ICON_PLAY + (ch.status === "paused" ? "Reprendre" : "Démarrer") + "</button>";
           } else {
             html += '<button type="button" class="btn ghost" id="btn-pause">' + ICON_PAUSE + "Pause</button>";
+          }
+          if (isChallengeChannel(active) && anyChallengeActive() && !(channels[1].result && channels[2].result)) {
+            if (anyChallengeRunning()) {
+              html += '<button type="button" class="btn ghost" id="btn-pause-both-console">' + ICON_PAUSE + "Pause des deux équipes</button>";
+            } else if (anyChallengePaused()) {
+              html += '<button type="button" class="btn primary" id="btn-pause-both-console">' + ICON_PLAY + "Reprendre les deux équipes</button>";
+            }
           }
           if (ch.status !== "idle") {
             html += '<button type="button" class="btn danger" id="btn-stop">' + ICON_STOP + "Arrêt</button>";
@@ -1670,6 +1804,7 @@
           var b;
           if ((b = $("btn-start"))) b.addEventListener("click", function () { primeAudio(); startTimer(active); renderAll(); });
           if ((b = $("btn-pause"))) b.addEventListener("click", function () { pauseTimer(active); renderAll(); });
+          if ((b = $("btn-pause-both-console"))) b.addEventListener("click", function () { togglePauseBothTeams(); });
           if ((b = $("btn-stop"))) b.addEventListener("click", function () { stopGame(active); renderAll(); showScoreNote(); });
           if ((b = $("btn-reset-ask"))) b.addEventListener("click", function () { confirmResetFor = active; renderAll(); });
           if ((b = $("btn-reset-cancel"))) b.addEventListener("click", function () { confirmResetFor = null; renderAll(); });
@@ -1871,15 +2006,20 @@
           var all = [];
           TEAMS.forEach(function (t) {
             (scoresData[t.channel] || []).forEach(function (e) {
-              all.push({ channel: t.channel, team: t, ms: e.ms, hints: e.hints || 0, at: e.at, id: e.id });
+              all.push({ channel: t.channel, team: t, ms: e.ms, hints: e.hints || 0, at: e.at, id: e.id, outcome: e.outcome || null });
             });
           });
           return all.sort(function (a, b) { return b.at - a.at; });
         }
+        function isSuccessEntry(e) {
+          if (e.outcome === "win") return true;
+          if (e.outcome === "lose") return false;
+          return e.ms < TOTAL_MS;
+        }
         function statsForEntries(list) {
           var total = list.length;
           var successes = 0;
-          list.forEach(function (e) { if (e.ms < TOTAL_MS) successes++; });
+          list.forEach(function (e) { if (isSuccessEntry(e)) successes++; });
           var failures = total - successes;
           var rate = total ? Math.round((successes / total) * 100) : null;
           return { total: total, successes: successes, failures: failures, rate: rate };
@@ -1887,6 +2027,7 @@
         function bestEntryFor(list) {
           var best = null;
           list.forEach(function (e) {
+            if (e.outcome === "lose") return; // perdante en challenge : jamais un meilleur score
             if (e.ms >= TOTAL_MS) return; // 60:00 = échec, pas un meilleur score
             if (!best || e.ms < best.ms) best = e;
           });
@@ -1952,7 +2093,7 @@
             } else {
               var remaining = TOTAL_MS - best.ms;
               html += '<p class="report-time">' + fmtClock(best.ms) + ' <small>· ' + fmtClock(remaining) + ' d\'avance</small></p>';
-              html += '<p class="report-winner"><span class="badge ' + best.team.css + '" style="margin-bottom:0">' + esc(best.team.name.toUpperCase()) + '</span><span>' + esc(fmtScoreDate(best.at)) + '</span></p>';
+              html += '<p class="report-winner"><span class="badge ' + best.team.css + '" style="margin-bottom:0">' + esc(best.team.name.toUpperCase()) + '</span>' + (best.outcome === "win" ? '<span class="win-tag">GAGNANTE</span>' : "") + '<span>' + esc(fmtScoreDate(best.at)) + '</span></p>';
               html += '<p class="report-meta">' + best.hints + (best.hints > 1 ? ' indices envoyés' : ' indice envoyé') + ' pendant la partie · ' + st.successes + ' mission' + (st.successes > 1 ? 's réussies' : ' réussie') + ' sur ' + st.total + ' sur la période (' + st.rate + ' % de réussite).</p>';
               /* Détail par mode pour cette période */
               html += '<ul class="report-breakdown">';
@@ -1980,7 +2121,7 @@
           TEAMS.forEach(function (t) {
             var list = (scoresData[t.channel] || []).slice().sort(function (a, b) { return b.at - a.at; });
             var best = null;
-            list.forEach(function (e) { if (e.ms >= TOTAL_MS) return; if (best === null || e.ms < best) best = e.ms; });
+            list.forEach(function (e) { if (e.outcome === "lose") return; if (e.ms >= TOTAL_MS) return; if (best === null || e.ms < best) best = e.ms; });
             html += '<div class="score-col">'
               + '<div class="score-col-head"><span class="badge ' + t.css + '">' + esc(t.name.toUpperCase()) + "</span>"
               + '<span class="score-count">' + list.length + (list.length > 1 ? " parties" : " partie") + "</span>"
@@ -1992,10 +2133,14 @@
             } else {
               html += '<ul class="score-list">';
               list.forEach(function (e) {
-                var isRecord = best !== null && e.ms === best;
-                html += '<li class="score-item' + (isRecord ? " record" : "") + '">'
-                  + '<span class="score-main"><span class="score-time">' + fmtClock(e.ms) + (isRecord ? '<span class="record-tag">RECORD</span>' : "") + "</span>"
-                  + '<span class="score-meta">' + esc(fmtScoreDate(e.at)) + " · " + (e.hints || 0) + ((e.hints || 0) > 1 ? " indices envoyés" : " indice envoyé") + (e.ms >= TOTAL_MS ? " · Échec — temps écoulé" : " · Réussie") + "</span></span>"
+                var isRecord = best !== null && e.ms === best && e.outcome !== "lose";
+                var isWin = e.outcome === "win";
+                var isLose = e.outcome === "lose";
+                var outcomeTag = isWin ? '<span class="win-tag">GAGNANTE</span>' : isLose ? '<span class="lose-tag">PERDANTE</span>' : "";
+                var outcomeMeta = isWin ? " · Gagnante — challenge" : isLose ? " · Perdante — challenge (arrêtée par la victoire de l'autre équipe)" : (e.ms >= TOTAL_MS ? " · Échec — temps écoulé" : " · Réussie");
+                html += '<li class="score-item' + (isRecord ? " record" : "") + (isWin ? " winner" : "") + (isLose ? " loser" : "") + '">'
+                  + '<span class="score-main"><span class="score-time">' + fmtClock(e.ms) + outcomeTag + (isRecord ? '<span class="record-tag">RECORD</span>' : "") + "</span>"
+                  + '<span class="score-meta">' + esc(fmtScoreDate(e.at)) + " · " + (e.hints || 0) + ((e.hints || 0) > 1 ? " indices envoyés" : " indice envoyé") + outcomeMeta + "</span></span>"
                   + '<button type="button" class="score-del" data-del-score="' + t.channel + ":" + esc(e.id) + '" aria-label="Supprimer ce score de ' + esc(t.name) + '" title="Supprimer ce score">' + ICON_TRASH + "</button>"
                   + "</li>";
               });
@@ -2426,6 +2571,7 @@
           renderAll();
         });
         btnChallenge.addEventListener("click", startChallenge);
+        if (btnPauseBoth) btnPauseBoth.addEventListener("click", togglePauseBothTeams);
         btnClear.addEventListener("click", function () {
           channels[active].currentText = "";
           channels[active].currentHintId = null;
