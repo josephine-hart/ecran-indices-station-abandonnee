@@ -641,8 +641,8 @@
             <div class="progress-fill" id="progress-fill"></div>
           </div>
           <div class="timer-btns" id="timer-btns"></div>
-          <div id="general-zone"></div>
           <div id="spotlight-zone"></div>
+          <div id="general-zone"></div>
           <div class="now-box">
             <p class="now-label" id="now-label">EN CE MOMENT SUR L'ÉCRAN</p>
             <div class="now-row">
@@ -764,7 +764,7 @@
         /* Indices généraux : indices par défaut, SANS repère d'heure.
            Ils ne font pas partie de la trame : le game master les envoie
            quand il le décide, depuis la zone « Indices généraux » de la
-           régie, placée juste sous le chronomètre. Liste identique pour
+           régie, placée juste après la case « Prochain indice ». Liste identique pour
            tous les canaux ; l'envoi vise le canal actif.
            La liste se modifie et s'allonge directement dans la régie
            (bouton « Modifier » de la zone) : elle est conservée sur
@@ -1574,14 +1574,35 @@
         loadStoredView();
 
         /* ================= Actions chronomètre ================= */
-        function startTimer(channel) {
+        /* Démarrage / reprise d'UN seul canal (usage interne). */
+        function startOneChannel(channel, now) {
           var ch = channels[channel];
           if (ch.status === "running") return;
+          if (ch.result) return; // partie déjà terminée par « Arrêt » : on ne la relance pas avant une remise à zéro
           if (elapsedMs(ch) >= TOTAL_MS) { ch.accumulated = 0; }
           if (ch.status === "idle") { ch.runId += 1; ch.result = null; }
-          ch.startedAt = Date.now();
+          ch.startedAt = now;
           ch.status = "running";
           publishChannel(channel);
+        }
+        /* Démarrer ou reprendre : en mode challenge, démarrer une
+           équipe démarre TOUJOURS l'autre en même temps, dans tous
+           les cas et quel que soit le bouton utilisé. La
+           synchronisation est donc faite ici, dans la fonction
+           elle-même, pour qu'aucun chemin (bouton « Départ
+           challenge » du haut, bouton de démarrage ou de reprise de
+           la console de l'équipe verte ou de l'équipe bleue) ne
+           puisse jamais lancer une seule équipe. Les deux
+           chronomètres partent avec le même horodatage, à la même
+           milliseconde. Le mode Classique, lui, reste indépendant. */
+        function startTimer(channel) {
+          var now = Date.now();
+          if (isChallengeChannel(channel)) {
+            startOneChannel(1, now);
+            startOneChannel(2, now);
+            return;
+          }
+          startOneChannel(channel, now);
         }
         function isChallengeChannel(channel) { return channel === 1 || channel === 2; }
         function otherChallengeChannel(channel) { return channel === 1 ? 2 : 1; }
@@ -1696,7 +1717,8 @@
           }
           if (typeof renderScores === "function") renderScores();
         }
-        function resetTimer(channel) {
+        /* Remise à zéro d'UN seul canal (usage interne). */
+        function resetOneChannel(channel) {
           var ch = channels[channel];
           /* La remise à zéro n'enregistre rien : seul le bouton
              « Arrêt » envoie un temps dans les Scores. */
@@ -1714,18 +1736,36 @@
           ch.screenSeq += 1;
           publishChannel(channel);
         }
+        /* Remise à zéro : en mode challenge, réinitialiser une
+           équipe réinitialise TOUJOURS l'autre en même temps, dans
+           tous les cas et quel que soit le bouton utilisé. La
+           synchronisation est donc faite ici, dans la fonction
+           elle-même, pour qu'aucun chemin de réinitialisation
+           atteint depuis l'équipe verte ou l'équipe bleue (bouton
+           de la console, confirmation de remise à zéro…) ne puisse
+           jamais remettre une seule équipe à zéro. Une seule
+           confirmation vaut pour les deux équipes. Le mode
+           Classique, lui, reste indépendant. */
+        function resetTimer(channel) {
+          if (isChallengeChannel(channel)) {
+            resetOneChannel(1);
+            resetOneChannel(2);
+            return;
+          }
+          resetOneChannel(channel);
+        }
         function startChallenge() {
           primeAudio();
           startTimer(1);
           startTimer(2);
           renderAll();
         }
-        /* Remise à zéro commune du challenge : réinitialiser une
-           équipe réinitialise aussi l'autre, en un seul geste et
-           une seule confirmation (voir renderTimerBtns). */
+        /* Remise à zéro commune du challenge : resetTimer sait déjà
+           qu'un canal du challenge réinitialise les deux équipes ;
+           un seul appel suffit, en un seul geste et une seule
+           confirmation (voir renderTimerBtns). */
         function resetChallenge() {
           resetTimer(1);
-          resetTimer(2);
         }
 
         /* ================= Actions indices ================= */
@@ -1884,11 +1924,18 @@
           if (key === lastBtnsKey) return;
           lastBtnsKey = key;
           var html = "";
-          if (ch.status === "idle" && isChallengeChannel(active)) {
-            /* Challenge : aucun démarrage indépendant, ni pour la
-               verte ni pour la bleue. Ce bouton unique démarre les
-               deux équipes en même temps, toujours ensemble. */
-            html += '<button type="button" class="btn primary" id="btn-start-both">' + ICON_PLAY + "Démarrer les deux équipes</button>";
+          if (isChallengeChannel(active) && ch.status !== "running") {
+            /* Challenge : aucun démarrage ni reprise indépendant,
+               ni pour la verte ni pour la bleue. Que l'équipe
+               sélectionnée soit à l'arrêt (à démarrer) ou en pause
+               (à reprendre), ce bouton unique lance les deux
+               équipes en même temps, toujours ensemble. Si la
+               partie de cette équipe est déjà terminée (résultat
+               décidé par « Arrêt »), aucun bouton de démarrage :
+               il faut d'abord réinitialiser. */
+            if (!ch.result) {
+              html += '<button type="button" class="btn primary" id="btn-start-both">' + ICON_PLAY + (anyChallengePaused() ? "Reprendre les deux équipes" : "Démarrer les deux équipes") + "</button>";
+            }
           } else if (ch.status !== "running") {
             html += '<button type="button" class="btn primary" id="btn-start">' + ICON_PLAY + (ch.status === "paused" ? "Reprendre" : "Démarrer") + "</button>";
           } else {
@@ -1897,9 +1944,10 @@
           if (isChallengeChannel(active) && anyChallengeActive() && !(channels[1].result && channels[2].result)) {
             if (anyChallengeRunning()) {
               html += '<button type="button" class="btn ghost" id="btn-pause-both-console">' + ICON_PAUSE + "Pause des deux équipes</button>";
-            } else if (anyChallengePaused()) {
-              html += '<button type="button" class="btn primary" id="btn-pause-both-console">' + ICON_PLAY + "Reprendre les deux équipes</button>";
             }
+            /* Quand les équipes sont en pause, la reprise des deux
+               équipes est le bouton principal ci-dessus
+               (« Reprendre les deux équipes ») : pas de doublon. */
           }
           if (ch.status !== "idle") {
             html += '<button type="button" class="btn danger" id="btn-stop">' + ICON_STOP + "Arrêt</button>";
@@ -1953,9 +2001,8 @@
           $("btn-big-send").addEventListener("click", function () { sendHint(active, up.hint.id, true); });
           $("btn-skip-hint").addEventListener("click", function () { skipHint(active, up.hint.id); });
         }
-        /* Zone « Indices généraux » : juste sous les boutons du
-           chronomètre, à côté de la case « Prochain indice », pour être
-           atteignable tout de suite sans descendre dans la page. Chaque
+        /* Zone « Indices généraux » : juste après la case
+           « Prochain indice », comme demandé par Jo. Chaque
            indice a son bouton « Envoyer » : l'envoi affiche le texte sur
            l'écran du canal actif (même chemin que l'indice personnalisé :
            pushToScreen sans id de trame), donc il ne marque aucun indice
