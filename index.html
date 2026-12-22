@@ -542,6 +542,54 @@
         .fail-panel .fail-sub { font-size: 3.2rem; }
       }
 
+      /* ---------- Victoire de la mission (écran joueurs, Arrêt avant 60:00) ---------- */
+      .player.mission-won { box-shadow: inset 0 0 0 6px rgba(47, 191, 113, 0.9), inset 0 0 80px rgba(47, 191, 113, 0.28); }
+      .win-panel {
+        width: 100%; max-height: 100%; overflow-y: auto;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+        border: 3px solid #2fbf71; border-radius: 6px;
+        background: rgba(4, 48, 28, 0.88);
+        padding: 28px 20px;
+        box-shadow: 0 0 42px rgba(47, 191, 113, 0.35);
+      }
+      @media (min-width: 640px) { .win-panel { padding: 40px 48px; } }
+      .win-panel .win-cap {
+        margin: 0 0 12px; display: flex; align-items: center; justify-content: center; gap: 8px;
+        font-family: var(--font-narrow); font-size: .78rem; letter-spacing: .35em; color: #86efac;
+      }
+      @media (min-width: 640px) { .win-panel .win-cap { font-size: .95rem; } }
+      .win-panel .win-text {
+        margin: 0; font-family: var(--font-signage); font-weight: 900; line-height: 1.15;
+        color: #fff; letter-spacing: .01em;
+        font-size: 2rem; text-shadow: 0 0 28px rgba(47, 191, 113, 0.8);
+      }
+      @media (min-width: 640px) { .win-panel .win-text { font-size: 3.2rem; } }
+      @media (min-width: 1024px) { .win-panel .win-text { font-size: 4rem; } }
+
+      /* ---------- Défaite en challenge (écran joueurs de l'équipe perdante, arrêt croisé) ---------- */
+      .player.mission-defeat { box-shadow: inset 0 0 0 6px rgba(249, 115, 22, 0.9), inset 0 0 80px rgba(249, 115, 22, 0.25); }
+      .defeat-panel {
+        width: 100%; max-height: 100%; overflow-y: auto;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+        border: 3px solid #f97316; border-radius: 6px;
+        background: rgba(56, 22, 4, 0.9);
+        padding: 28px 20px;
+        box-shadow: 0 0 42px rgba(249, 115, 22, 0.32);
+      }
+      @media (min-width: 640px) { .defeat-panel { padding: 40px 48px; } }
+      .defeat-panel .defeat-cap {
+        margin: 0 0 12px; display: flex; align-items: center; justify-content: center; gap: 8px;
+        font-family: var(--font-narrow); font-size: .78rem; letter-spacing: .35em; color: #fdba74;
+      }
+      @media (min-width: 640px) { .defeat-panel .defeat-cap { font-size: .95rem; } }
+      .defeat-panel .defeat-text {
+        margin: 0; font-family: var(--font-signage); font-weight: 900; line-height: 1.15;
+        color: #fff; letter-spacing: .01em;
+        font-size: 2rem; text-shadow: 0 0 28px rgba(249, 115, 22, 0.75);
+      }
+      @media (min-width: 640px) { .defeat-panel .defeat-text { font-size: 3.2rem; } }
+      @media (min-width: 1024px) { .defeat-panel .defeat-text { font-size: 4rem; } }
+
       /* ---------- Code d'accès ---------- */
       .gate {
         min-height: 100vh; min-height: 100dvh; width: 100%;
@@ -850,6 +898,8 @@
             skippedIds: {},           // hintId -> true : indices passés avec « Passer l'indice » (jamais affichés, jamais comptés comme envoyés)
             cursorId: null,           // dernier indice sélectionné/envoyé/passé : le « prochain » mis en avant est celui qui le suit dans la trame
             spotSends: 0,             // nombre de fois où le bouton « Envoyer l'indice » (le gros bouton) a été utilisé pendant cette partie ; un indice passé ne l'incrémente jamais
+            victory: false,           // true quand la partie est gagnée par « Arrêt » avant 60:00 : l'écran joueurs affiche le message de félicitations jusqu'à la remise à zéro — version courte en Classique (« Félicitations ! Vous êtes recrutés par l'armée. »), version complète pour la gagnante du challenge (« Félicitations ! Vous avez résolu la mission et vous êtes recrutés par l'armée. »)
+            defeat: false,            // challenge uniquement : true pour l'équipe PERDANTE déclarée par l'arrêt croisé (avant 60:00) : son écran joueurs affiche « Malheureusement, vous avez échoué. Vos adversaires ont gagné. » jusqu'à la remise à zéro ; toujours false en Classique
             result: null,             // challenge uniquement : "win" (gagnante) ou "lose" (perdante) une fois la partie terminée par « Arrêt », sinon null
             log: []                   // {text, at} plus récent d'abord
           };
@@ -971,6 +1021,8 @@
               skippedIds: ch.skippedIds || {},
               cursorId: ch.cursorId != null ? ch.cursorId : null,
               spotSends: ch.spotSends || 0,
+              victory: ch.victory || false,
+              defeat: ch.defeat || false,
               result: ch.result || null,
               updatedAt: Date.now()
             };
@@ -1032,6 +1084,14 @@
           else if (!ch.skippedIds) ch.skippedIds = {};
           if (data.cursorId !== undefined) ch.cursorId = data.cursorId;
           if (typeof data.spotSends === "number") ch.spotSends = data.spotSends;
+          /* Victoire/défaite : seuls les drapeaux explicites publiés par
+             la régie font foi. Ils ne sont posés que par le bouton
+             « Arrêt » avant 60:00 — jamais déduits du seul résultat
+             challenge, pour qu'à 60:00 l'écran d'échec de base (avec sa
+             voix enregistrée) reste le seul affichage possible, pour
+             toute équipe et tout mode. */
+          ch.victory = typeof data.victory === "boolean" ? data.victory : false;
+          ch.defeat = typeof data.defeat === "boolean" ? data.defeat : false;
           if (data.result === "win" || data.result === "lose" || data.result === null) ch.result = data.result;
           else if (!ch.result) ch.result = null;
           ch.screenSeq = remoteSeq;
@@ -1578,9 +1638,9 @@
         function startOneChannel(channel, now) {
           var ch = channels[channel];
           if (ch.status === "running") return;
-          if (ch.result) return; // partie déjà terminée par « Arrêt » : on ne la relance pas avant une remise à zéro
+          if (ch.result || ch.victory || ch.defeat) return; // partie déjà terminée par « Arrêt » : on ne la relance pas avant une remise à zéro
           if (elapsedMs(ch) >= TOTAL_MS) { ch.accumulated = 0; }
-          if (ch.status === "idle") { ch.runId += 1; ch.result = null; }
+          if (ch.status === "idle") { ch.runId += 1; ch.result = null; ch.victory = false; ch.defeat = false; }
           ch.startedAt = now;
           ch.status = "running";
           publishChannel(channel);
@@ -1625,7 +1685,7 @@
           [1, 2].forEach(function (c) {
             var ch = channels[c];
             if (ch.status === "paused") {
-              if (ch.result) return; // partie déjà terminée par « Arrêt » : on ne la relance pas
+              if (ch.result || ch.victory || ch.defeat) return; // partie déjà terminée par « Arrêt » : on ne la relance pas
               if (elapsedMs(ch) >= TOTAL_MS) return;
               ch.startedAt = Date.now();
               ch.status = "running";
@@ -1662,8 +1722,17 @@
             ch.status = "paused";
           }
           if (ch.status !== "paused") { publishChannel(channel); return; }
-          /* Mode Classique : comportement inchangé, seul ce canal est arrêté. */
+          /* Victoire uniquement si l'arrêt a lieu AVANT les 60 minutes :
+             à 60:00, c'est l'échec de la mission qui s'affiche, jamais
+             les félicitations. Une simple Pause n'appelle jamais cette
+             fonction, donc elle ne déclenche jamais la victoire. */
+          var stoppedBeforeLimit = elapsedMs(ch) < TOTAL_MS;
+          /* Mode Classique : seul ce canal est arrêté ; s'il est arrêté
+             avant 60:00, son écran joueurs affiche le message de
+             félicitations jusqu'à la remise à zéro. */
           if (!isChallengeChannel(channel)) {
+            ch.victory = stoppedBeforeLimit;
+            ch.defeat = false; // Classique : jamais le message « adversaires » — victoire ou échec à 60:00 seulement
             upsertScore(channel);
             publishChannel(channel);
             return;
@@ -1684,6 +1753,14 @@
           if (alreadyDecided) {
             var winChannel = ch.result === "win" ? channel : otherChannel;
             var loseChannel = winChannel === channel ? otherChannel : channel;
+            /* Le message de félicitations reste sur l'écran de la
+               gagnante (si elle avait gagné avant 60:00), et le
+               message « adversaires » sur l'écran de la perdante,
+               dans le même cas ; à 60:00, c'est l'échec qui prime. */
+            channels[winChannel].victory = elapsedMs(channels[winChannel]) < TOTAL_MS;
+            channels[winChannel].defeat = false;
+            channels[loseChannel].victory = false;
+            channels[loseChannel].defeat = channels[winChannel].victory && channels[loseChannel].status !== "idle";
             var winEntry2 = upsertScore(winChannel, "win");
             var loseEntry2 = channels[loseChannel].status === "paused" ? upsertScore(loseChannel, "lose") : null;
             publishChannel(channel);
@@ -1695,6 +1772,8 @@
             return;
           }
           ch.result = "win";
+          ch.victory = stoppedBeforeLimit;
+          ch.defeat = false;
           var winnerEntry = upsertScore(channel, "win");
           var loserEntry = null;
           if (other.status !== "idle") {
@@ -1703,6 +1782,12 @@
               other.status = "paused";
             }
             other.result = "lose";
+            other.victory = false;
+            /* Perdante du challenge : son écran affiche en même temps
+               le message « Malheureusement, vous avez échoué. Vos
+               adversaires ont gagné. », jusqu'à la remise à zéro —
+               uniquement si la gagnante a bien gagné avant 60:00. */
+            other.defeat = stoppedBeforeLimit;
             loserEntry = upsertScore(otherChannel, "lose");
           }
           publishChannel(channel);
@@ -1731,6 +1816,8 @@
           ch.skippedIds = {};
           ch.cursorId = null;
           ch.spotSends = 0;
+          ch.victory = false;
+          ch.defeat = false;
           ch.result = null;
           ch.log = [];
           ch.screenSeq += 1;
@@ -1920,7 +2007,7 @@
         }
         function renderTimerBtns() {
           var ch = channels[active];
-          var key = ch.status + ":" + (confirmResetFor === active) + ":" + active + ":" + channels[1].status + ":" + channels[2].status;
+          var key = ch.status + ":" + (ch.victory ? "v" : "") + (ch.defeat ? "d" : "") + ":" + (confirmResetFor === active) + ":" + active + ":" + channels[1].status + ":" + channels[2].status;
           if (key === lastBtnsKey) return;
           lastBtnsKey = key;
           var html = "";
@@ -1937,7 +2024,11 @@
               html += '<button type="button" class="btn primary" id="btn-start-both">' + ICON_PLAY + (anyChallengePaused() ? "Reprendre les deux équipes" : "Démarrer les deux équipes") + "</button>";
             }
           } else if (ch.status !== "running") {
-            html += '<button type="button" class="btn primary" id="btn-start">' + ICON_PLAY + (ch.status === "paused" ? "Reprendre" : "Démarrer") + "</button>";
+            /* Après une victoire par « Arrêt », pas de reprise : le
+               message de félicitations reste jusqu'à la remise à zéro. */
+            if (!ch.victory && !ch.defeat) {
+              html += '<button type="button" class="btn primary" id="btn-start">' + ICON_PLAY + (ch.status === "paused" ? "Reprendre" : "Démarrer") + "</button>";
+            }
           } else {
             html += '<button type="button" class="btn ghost" id="btn-pause">' + ICON_PAUSE + "Pause</button>";
           }
@@ -2575,6 +2666,12 @@
           var team = teamOf(view.channel);
           var el = elapsedMs(ch);
           var finished = (ch.status !== "idle" && el >= TOTAL_MS);
+          /* Victoire (Arrêt avant 60:00) et, en challenge seulement,
+             défaite par les adversaires : ces panneaux priment sur
+             l'indice affiché et restent jusqu'à la remise à zéro.
+             À 60:00, l'échec « temps écoulé » prime sur les deux. */
+          var victory = (!finished && !!ch.victory);
+          var defeat = (!finished && !victory && !!ch.defeat);
           playerTeam.hidden = !team.color;
           if (team.color) {
             playerTeamName.textContent = team.name.toUpperCase();
@@ -2585,7 +2682,7 @@
              Quand le chrono est arrivé au bout, l'échec de la mission
              prend toute la place, par-dessus tout indice affiché, et y
              reste jusqu'à la remise à zéro ou une nouvelle partie. */
-          var sig = view.channel + "|" + (finished ? "failed" : "live") + "|" + ch.currentText + "|" + (ch.currentText ? "" : playerIdleText(ch, finished));
+          var sig = view.channel + "|" + (finished ? "failed" : victory ? "won" : defeat ? "defeat" : "live") + "|" + ch.currentText + "|" + (ch.currentText ? "" : playerIdleText(ch, finished));
           if (force || playerFill.getAttribute("data-sig") !== sig) {
             playerFill.setAttribute("data-sig", sig);
             if (finished) {
@@ -2595,6 +2692,20 @@
                 + " TEMPS ÉCOULÉ</p>"
                 + '<p class="fail-title">Échec de la mission</p>'
                 + '<p class="fail-sub">Vous êtes recalés.</p></div>';
+            } else if (victory) {
+              /* Le message de victoire dépend du mode : en Classique
+                 (canal 3), la version courte ; en challenge, la version
+                 complète pour la seule équipe gagnante. */
+              var winText = view.channel === 3
+                ? "Félicitations ! Vous êtes recrutés par l\u2019armée."
+                : "Félicitations ! Vous avez résolu la mission et vous êtes recrutés par l\u2019armée.";
+              playerFill.innerHTML = '<div class="win-panel" role="alert">'
+                + '<p class="win-cap">MISSION RÉUSSIE</p>'
+                + '<p class="win-text">' + winText + "</p></div>";
+            } else if (defeat) {
+              playerFill.innerHTML = '<div class="defeat-panel" role="alert">'
+                + '<p class="defeat-cap">CHALLENGE TERMINÉ</p>'
+                + '<p class="defeat-text">Malheureusement, vous avez échoué. Vos adversaires ont gagné.</p></div>';
             } else if (ch.currentText) {
               var sizeClass = ch.currentText.length > 140 ? "long" : ch.currentText.length > 80 ? "mid" : "";
               playerFill.innerHTML = '<div class="hint-panel"><p class="panel-cap">'
@@ -2612,15 +2723,20 @@
           var el = elapsedMs(ch);
           var remaining = TOTAL_MS - el;
           var finished = (ch.status !== "idle" && el >= TOTAL_MS);
+          var victory = (!finished && !!ch.victory);
+          var defeat = (!finished && !victory && !!ch.defeat);
+          var ended = finished || victory || defeat;
           /* Pression de fin de partie : dès 10 minutes restantes et jusqu'à
              la fin, cadre rouge pulsant, bandeau d'alerte et temps restant en
              très grand et en rouge ; tout s'intensifie à 5 minutes. Une fois
-             le chrono à zéro, le warning s'efface au profit de l'écran
-             d'échec de la mission (voir renderPlayer). */
-          var warnLevel = (ch.status !== "idle" && el >= ORANGE_MS && el < TOTAL_MS) ? (el >= RED_MS ? 2 : 1) : 0;
+             la partie terminée (échec à 60:00, victoire ou défaite en
+             challenge), le warning s'efface au profit du panneau final. */
+          var warnLevel = (!ended && ch.status !== "idle" && el >= ORANGE_MS && el < TOTAL_MS) ? (el >= RED_MS ? 2 : 1) : 0;
           playerRoot.classList.toggle("warn-10", warnLevel === 1);
           playerRoot.classList.toggle("warn-5", warnLevel === 2);
           playerRoot.classList.toggle("mission-failed", finished);
+          playerRoot.classList.toggle("mission-won", victory);
+          playerRoot.classList.toggle("mission-defeat", defeat);
           warnBanner.hidden = warnLevel === 0;
           if (warnLevel) {
             warnBannerText.textContent = warnLevel === 2
@@ -2628,17 +2744,19 @@
               : "PLUS QUE 10 MINUTES !";
             warnBanner.classList.toggle("level5", warnLevel === 2);
           }
-          playerCap.textContent = finished ? "MISSION TERMINÉE" : "TEMPS RESTANT";
+          playerCap.textContent = finished ? "MISSION TERMINÉE" : victory ? "MISSION RÉUSSIE" : defeat ? "MISSION TERMINÉE" : "TEMPS RESTANT";
           playerClock.textContent = fmtClock(remaining);
-          playerClock.style.color = (finished || warnLevel) ? "#ef4444" : zoneColor(zoneOf(el));
-          playerClock.style.textShadow = "0 0 26px " + ((finished || warnLevel) ? "#ef4444" : zoneColor(zoneOf(el)));
+          var clockColor = finished ? "#ef4444" : victory ? "#2fbf71" : defeat ? "#f97316" : warnLevel ? "#ef4444" : zoneColor(zoneOf(el));
+          playerClock.style.color = clockColor;
+          playerClock.style.textShadow = "0 0 26px " + clockColor;
           playerClock.setAttribute("aria-label", "Temps restant " + fmtClock(remaining));
           playerBarFill.style.width = Math.min(100, el / TOTAL_MS * 100) + "%";
           touchPrompt.hidden = !(soundEnabled && !soundReady);
           /* Texte d'attente qui change quand la partie démarre/finit, et
-             bascule vers l'écran d'échec dès que le chrono tombe à zéro —
-             même si un indice est encore affiché. */
-          if (finished || !ch.currentText) renderPlayer(false);
+             bascule vers le panneau final (échec, victoire ou défaite
+             en challenge) dès qu'il s'applique — même si un indice est
+             encore affiché. */
+          if (ended || !ch.currentText) renderPlayer(false);
         }
         /* Annonce d'un nouvel indice sur l'écran joueurs : ding seul. */
         function watchPlayerAnnouncements() {
