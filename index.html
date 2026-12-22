@@ -178,6 +178,52 @@
       .score-empty { margin: 10px 0 0; font-size: .88rem; color: var(--dim); }
       .score-saved-note { margin-top: 12px; font-size: .9rem; color: var(--accent); font-weight: 700; }
 
+      /* ---------- Bilan réussite + rapports des meilleurs scores ---------- */
+      .scores-overview { margin-top: 18px; display: flex; flex-direction: column; gap: 16px; }
+      .success-card {
+        border: 2px solid var(--accent); border-radius: var(--radius);
+        background: linear-gradient(180deg, rgba(245,166,35,.14), rgba(245,166,35,.04)), var(--surface-2);
+        padding: 18px; text-align: center;
+      }
+      .success-label { margin: 0; font-size: .72rem; letter-spacing: .22em; color: var(--dim); font-weight: 700; }
+      .success-pct { margin: 4px 0 0; font-family: var(--font-signage); font-weight: 900; line-height: 1; font-size: 4.2rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+      .success-detail { margin: 6px 0 0; font-size: 1rem; font-weight: 700; }
+      .success-detail span { color: var(--dim); font-weight: 500; }
+      .success-phrase {
+        margin: 14px auto 0; max-width: 38rem; border: 1px dashed rgba(245,166,35,.55);
+        border-radius: 10px; background: rgba(0,0,0,.35); padding: 12px 14px;
+        font-size: .98rem; line-height: 1.45; text-align: left;
+      }
+      .success-phrase b { color: var(--accent); }
+      .success-phrase .phrase-label { display: block; font-size: .72rem; letter-spacing: .18em; color: var(--dim); margin-bottom: 4px; font-weight: 700; }
+      .success-modes { margin-top: 14px; display: grid; grid-template-columns: 1fr; gap: 8px; text-align: left; }
+      @media (min-width: 640px) { .success-modes { grid-template-columns: 1fr 1fr 1fr; } }
+      .success-mode { border: 1px solid var(--border); border-radius: 10px; background: rgba(0,0,0,.28); padding: 10px 12px; }
+      .success-mode-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .success-mode-pct { font-family: var(--font-signage); font-weight: 900; font-size: 1.45rem; font-variant-numeric: tabular-nums; }
+      .success-mode-meta { display: block; margin-top: 2px; font-size: .8rem; color: var(--dim); }
+      .success-empty { margin: 8px 0 0; font-size: .92rem; color: var(--dim); line-height: 1.5; }
+      .reports-head { margin: 2px 0 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+      .reports-head h3 { margin: 0; font-family: var(--font-signage); font-size: 1.05rem; font-weight: 800; }
+      .reports-head p { margin: 0; font-size: .82rem; color: var(--dim); }
+      .reports-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+      @media (min-width: 760px) { .reports-grid { grid-template-columns: 1fr 1fr 1fr; } }
+      .report-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); padding: 14px; display: flex; flex-direction: column; }
+      .report-card.highlight { border-color: var(--accent); box-shadow: 0 0 16px rgba(245,166,35,.16); }
+      .report-period { margin: 0; font-size: .72rem; letter-spacing: .18em; color: var(--dim); font-weight: 800; }
+      .report-sub { margin: 2px 0 0; font-size: .8rem; color: var(--dim); }
+      .report-time { margin: 10px 0 0; font-family: var(--font-signage); font-weight: 900; font-size: 2.35rem; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); }
+      .report-time small { font-size: 1rem; font-weight: 700; color: var(--dim); letter-spacing: .02em; }
+      .report-winner { margin: 8px 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .88rem; }
+      .report-meta { margin: 4px 0 0; font-size: .82rem; color: var(--dim); line-height: 1.45; }
+      .report-breakdown { margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--border); list-style: none; display: flex; flex-direction: column; gap: 7px; }
+      .report-breakdown li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .84rem; }
+      .report-breakdown .rb-team { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+      .report-breakdown .rb-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+      .report-breakdown .rb-time { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .report-breakdown .rb-none { color: var(--dim); font-weight: 500; }
+      .report-empty { margin: 10px 0 0; font-size: .9rem; color: var(--dim); line-height: 1.5; }
+
       /* ---------- Console du canal actif ---------- */
       .console-box {
         margin-top: 20px; border: 1px solid var(--border); background: var(--surface);
@@ -535,7 +581,9 @@
 
         <section class="scores-box" id="scores-box" aria-label="Scores des parties" hidden>
           <p class="scores-intro">Quand une équipe termine, appuie sur le bouton « Arrêt » du chronomètre : le temps final arrive ici, avec le nombre d'indices envoyés pendant la partie, dans la liste du mode en cours. La Pause, elle, n'enregistre rien — elle sert juste à geler la partie en cas de souci, avant de la relancer. Le score le plus récent est en haut de chaque liste, et le record (le temps le plus court) est affiché en rouge.</p>
+          <p class="scores-intro" style="margin-top:8px">Réussite = mission terminée avant 60:00. Un temps à 60:00 compte comme un échec. Le pourcentage et les rapports ci-dessous se calculent tout seuls à partir des parties enregistrées ici.</p>
           <p class="score-saved-note" id="score-saved-note" role="status" hidden></p>
+          <div class="scores-overview" id="scores-overview"></div>
           <div class="scores-grid" id="scores-grid"></div>
         </section>
 
@@ -1758,17 +1806,137 @@
           var hh = ("0" + d.getHours()).slice(-2), mm = ("0" + d.getMinutes()).slice(-2);
           return days[d.getDay()] + " " + d.getDate() + " " + months[d.getMonth()] + " · " + hh + ":" + mm;
         }
+        function startOfWeekTs(nowTs) {
+          var d = new Date(nowTs);
+          d.setHours(0, 0, 0, 0);
+          var day = d.getDay(); // 0 dim. -> 6 sam.
+          var diff = day === 0 ? -6 : 1 - day; // retour au lundi
+          d.setDate(d.getDate() + diff);
+          return d.getTime();
+        }
+        function startOfMonthTs(nowTs) {
+          var d = new Date(nowTs);
+          return new Date(d.getFullYear(), d.getMonth(), 1, 0, 0, 0, 0).getTime();
+        }
+        function fmtShortDate(ts) {
+          var d = new Date(ts);
+          var months = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+          return d.getDate() + " " + months[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "");
+        }
+        function allScoreEntries() {
+          var all = [];
+          TEAMS.forEach(function (t) {
+            (scoresData[t.channel] || []).forEach(function (e) {
+              all.push({ channel: t.channel, team: t, ms: e.ms, hints: e.hints || 0, at: e.at, id: e.id });
+            });
+          });
+          return all.sort(function (a, b) { return b.at - a.at; });
+        }
+        function statsForEntries(list) {
+          var total = list.length;
+          var successes = 0;
+          list.forEach(function (e) { if (e.ms < TOTAL_MS) successes++; });
+          var failures = total - successes;
+          var rate = total ? Math.round((successes / total) * 100) : null;
+          return { total: total, successes: successes, failures: failures, rate: rate };
+        }
+        function bestEntryFor(list) {
+          var best = null;
+          list.forEach(function (e) {
+            if (e.ms >= TOTAL_MS) return; // 60:00 = échec, pas un meilleur score
+            if (!best || e.ms < best.ms) best = e;
+          });
+          return best;
+        }
+        function renderScoresOverview() {
+          var box = $("scores-overview");
+          if (!box) return;
+          var now = Date.now();
+          var all = allScoreEntries();
+          var globalStats = statsForEntries(all);
+
+          var html = "";
+          /* --- Pourcentage de réussite --- */
+          html += '<div class="success-card" aria-label="Pourcentage de réussite de la mission">';
+          html += '<p class="success-label">POURCENTAGE DE RÉUSSITE DE LA MISSION</p>';
+          if (!all.length) {
+            html += '<p class="success-pct">—</p>';
+            html += '<p class="success-empty">Pas encore de partie terminée enregistrée.<br>Dès que tu appuies sur « Arrêt » à la fin d\'une partie, le pourcentage se calcule ici tout seul.</p>';
+          } else {
+            html += '<p class="success-pct">' + globalStats.rate + ' %</p>';
+            html += '<p class="success-detail">' + globalStats.successes + (globalStats.successes > 1 ? " missions réussies" : " mission réussie") + ' <span>sur ' + globalStats.total + (globalStats.total > 1 ? " parties terminées" : " partie terminée") + ' · ' + globalStats.failures + (globalStats.failures > 1 ? " échecs" : " échec") + ' à 60:00</span></p>';
+            html += '<div class="success-phrase"><span class="phrase-label">À DIRE AUX CLIENTS QUAND ILS DEMANDENT</span>'
+              + '« La Station Abandonnée, c\'est <b>' + globalStats.rate + ' % de réussite</b> : sur ' + globalStats.total + (globalStats.total > 1 ? " équipes qui ont tenté la mission, " : " équipe qui a tenté la mission, ") + globalStats.successes + (globalStats.successes > 1 ? " sont sorties" : " est sortie") + ' avant les 60 minutes. »'
+              + '</div>';
+            /* Détail par mode */
+            html += '<div class="success-modes">';
+            TEAMS.forEach(function (t) {
+              var list = all.filter(function (e) { return e.channel === t.channel; });
+              var st = statsForEntries(list);
+              html += '<div class="success-mode"><div class="success-mode-top"><span class="badge ' + t.css + '" style="margin-bottom:0">' + esc(t.name.toUpperCase()) + '</span>'
+                + '<span class="success-mode-pct">' + (st.total ? st.rate + ' %' : '—') + '</span></div>'
+                + '<span class="success-mode-meta">' + (st.total ? st.successes + ' réussie' + (st.successes > 1 ? 's' : '') + ' / ' + st.total + ' partie' + (st.total > 1 ? 's' : '') : 'Aucune partie pour le moment') + '</span></div>';
+            });
+            html += '</div>';
+          }
+          html += '</div>';
+
+          /* --- Rapports des meilleurs scores --- */
+          var weekStart = startOfWeekTs(now);
+          var weekEnd = weekStart + 7 * 24 * 60 * 60 * 1000 - 1;
+          var monthStart = startOfMonthTs(now);
+          var monthDate = new Date(now);
+          var monthNames = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+          var periods = [
+            { key: "week", label: "MEILLEUR SCORE DE LA SEMAINE", sub: "Semaine du " + fmtShortDate(weekStart) + " au " + fmtShortDate(weekEnd), list: all.filter(function (e) { return e.at >= weekStart; }) },
+            { key: "month", label: "MEILLEUR SCORE DU MOIS", sub: "Depuis le 1er " + monthNames[monthDate.getMonth()] + " " + monthDate.getFullYear(), list: all.filter(function (e) { return e.at >= monthStart; }) },
+            { key: "all", label: "MEILLEUR SCORE DE TOUS LES TEMPS", sub: "Depuis le tout premier score enregistré", list: all }
+          ];
+          html += '<div><div class="reports-head"><h3>Rapports des meilleurs scores</h3><p>Le meilleur score = le temps le plus court parmi les missions réussies (avant 60:00).</p></div>';
+          html += '<div class="reports-grid" style="margin-top:10px">';
+          periods.forEach(function (p, idx) {
+            var best = bestEntryFor(p.list);
+            var st = statsForEntries(p.list);
+            html += '<article class="report-card' + (idx === 2 && best ? ' highlight' : '') + '">';
+            html += '<p class="report-period">' + p.label + '</p><p class="report-sub">' + esc(p.sub) + '</p>';
+            if (!best) {
+              if (!p.list.length) {
+                html += '<p class="report-empty">Aucune partie terminée sur cette période pour le moment.</p>';
+              } else {
+                html += '<p class="report-empty">Aucune mission réussie sur cette période (' + st.total + ' partie' + (st.total > 1 ? 's' : '') + ', ' + st.failures + ' à 60:00). Le meilleur score apparaîtra dès qu\'une équipe sortira avant 60:00.</p>';
+              }
+            } else {
+              var remaining = TOTAL_MS - best.ms;
+              html += '<p class="report-time">' + fmtClock(best.ms) + ' <small>· ' + fmtClock(remaining) + ' d\'avance</small></p>';
+              html += '<p class="report-winner"><span class="badge ' + best.team.css + '" style="margin-bottom:0">' + esc(best.team.name.toUpperCase()) + '</span><span>' + esc(fmtScoreDate(best.at)) + '</span></p>';
+              html += '<p class="report-meta">' + best.hints + (best.hints > 1 ? ' indices envoyés' : ' indice envoyé') + ' pendant la partie · ' + st.successes + ' mission' + (st.successes > 1 ? 's réussies' : ' réussie') + ' sur ' + st.total + ' sur la période (' + st.rate + ' % de réussite).</p>';
+              /* Détail par mode pour cette période */
+              html += '<ul class="report-breakdown">';
+              TEAMS.forEach(function (t) {
+                var perMode = p.list.filter(function (e) { return e.channel === t.channel; });
+                var perBest = bestEntryFor(perMode);
+                html += '<li><span class="rb-team"><span class="rb-dot" style="background:' + colorOf(t) + '"></span>' + esc(t.name) + '</span>'
+                  + (perBest ? '<span class="rb-time">' + fmtClock(perBest.ms) + '</span>' : '<span class="rb-time rb-none">—</span>') + '</li>';
+              });
+              html += '</ul>';
+            }
+            html += '</article>';
+          });
+          html += '</div></div>';
+          box.innerHTML = html;
+        }
         function renderScores() {
           if (!scoresGrid) return;
           if (scoreSavedNote) {
             scoreSavedNote.hidden = !lastScoreNote;
             scoreSavedNote.textContent = lastScoreNote;
           }
+          renderScoresOverview();
           var html = "";
           TEAMS.forEach(function (t) {
             var list = (scoresData[t.channel] || []).slice().sort(function (a, b) { return b.at - a.at; });
             var best = null;
-            list.forEach(function (e) { if (best === null || e.ms < best) best = e.ms; });
+            list.forEach(function (e) { if (e.ms >= TOTAL_MS) return; if (best === null || e.ms < best) best = e.ms; });
             html += '<div class="score-col">'
               + '<div class="score-col-head"><span class="badge ' + t.css + '">' + esc(t.name.toUpperCase()) + "</span>"
               + '<span class="score-count">' + list.length + (list.length > 1 ? " parties" : " partie") + "</span>"
@@ -1783,7 +1951,7 @@
                 var isRecord = best !== null && e.ms === best;
                 html += '<li class="score-item' + (isRecord ? " record" : "") + '">'
                   + '<span class="score-main"><span class="score-time">' + fmtClock(e.ms) + (isRecord ? '<span class="record-tag">RECORD</span>' : "") + "</span>"
-                  + '<span class="score-meta">' + esc(fmtScoreDate(e.at)) + " · " + (e.hints || 0) + ((e.hints || 0) > 1 ? " indices envoyés" : " indice envoyé") + "</span></span>"
+                  + '<span class="score-meta">' + esc(fmtScoreDate(e.at)) + " · " + (e.hints || 0) + ((e.hints || 0) > 1 ? " indices envoyés" : " indice envoyé") + (e.ms >= TOTAL_MS ? " · Échec — temps écoulé" : " · Réussie") + "</span></span>"
                   + '<button type="button" class="score-del" data-del-score="' + t.channel + ":" + esc(e.id) + '" aria-label="Supprimer ce score de ' + esc(t.name) + '" title="Supprimer ce score">' + ICON_TRASH + "</button>"
                   + "</li>";
               });
