@@ -1622,6 +1622,13 @@
           startTimer(2);
           renderAll();
         }
+        /* Remise à zéro commune du challenge : réinitialiser une
+           équipe réinitialise aussi l'autre, en un seul geste et
+           une seule confirmation (voir renderTimerBtns). */
+        function resetChallenge() {
+          resetTimer(1);
+          resetTimer(2);
+        }
 
         /* ================= Actions indices ================= */
         function pushToScreen(channel, text, hintId) {
@@ -1779,7 +1786,12 @@
           if (key === lastBtnsKey) return;
           lastBtnsKey = key;
           var html = "";
-          if (ch.status !== "running") {
+          if (ch.status === "idle" && isChallengeChannel(active)) {
+            /* Challenge : aucun démarrage indépendant, ni pour la
+               verte ni pour la bleue. Ce bouton unique démarre les
+               deux équipes en même temps, toujours ensemble. */
+            html += '<button type="button" class="btn primary" id="btn-start-both">' + ICON_PLAY + "Démarrer les deux équipes</button>";
+          } else if (ch.status !== "running") {
             html += '<button type="button" class="btn primary" id="btn-start">' + ICON_PLAY + (ch.status === "paused" ? "Reprendre" : "Démarrer") + "</button>";
           } else {
             html += '<button type="button" class="btn ghost" id="btn-pause">' + ICON_PAUSE + "Pause</button>";
@@ -1795,20 +1807,21 @@
             html += '<button type="button" class="btn danger" id="btn-stop">' + ICON_STOP + "Arrêt</button>";
           }
           if (confirmResetFor === active) {
-            html += '<button type="button" class="btn danger" id="btn-reset-confirm">' + ICON_RESET + "Confirmer la remise à zéro</button>";
+            html += '<button type="button" class="btn danger" id="btn-reset-confirm">' + ICON_RESET + (isChallengeChannel(active) ? "Confirmer la remise à zéro des deux équipes" : "Confirmer la remise à zéro") + "</button>";
             html += '<button type="button" class="btn quiet" id="btn-reset-cancel">Annuler</button>';
           } else {
-            html += '<button type="button" class="btn quiet" id="btn-reset-ask">' + ICON_RESET + "Réinitialiser</button>";
+            html += '<button type="button" class="btn quiet" id="btn-reset-ask">' + ICON_RESET + (isChallengeChannel(active) ? "Réinitialiser les deux équipes" : "Réinitialiser") + "</button>";
           }
           timerBtns.innerHTML = html;
           var b;
           if ((b = $("btn-start"))) b.addEventListener("click", function () { primeAudio(); startTimer(active); renderAll(); });
+          if ((b = $("btn-start-both"))) b.addEventListener("click", function () { startChallenge(); });
           if ((b = $("btn-pause"))) b.addEventListener("click", function () { pauseTimer(active); renderAll(); });
           if ((b = $("btn-pause-both-console"))) b.addEventListener("click", function () { togglePauseBothTeams(); });
           if ((b = $("btn-stop"))) b.addEventListener("click", function () { stopGame(active); renderAll(); showScoreNote(); });
           if ((b = $("btn-reset-ask"))) b.addEventListener("click", function () { confirmResetFor = active; renderAll(); });
           if ((b = $("btn-reset-cancel"))) b.addEventListener("click", function () { confirmResetFor = null; renderAll(); });
-          if ((b = $("btn-reset-confirm"))) b.addEventListener("click", function () { resetTimer(active); confirmResetFor = null; renderAll(); });
+          if ((b = $("btn-reset-confirm"))) b.addEventListener("click", function () { if (isChallengeChannel(active)) resetChallenge(); else resetTimer(active); confirmResetFor = null; renderAll(); });
         }
         function renderSpotlight(force) {
           var ch = channels[active];
