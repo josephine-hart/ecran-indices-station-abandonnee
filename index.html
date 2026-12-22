@@ -137,7 +137,7 @@
         border: 1px solid var(--accent); background: transparent; color: var(--accent);
         border-radius: 999px; padding: 7px 14px; font-size: .88rem; font-weight: 700; min-height: 38px;
       }
-      /* ---------- Onglets principaux : Régie / Scores ---------- */
+      /* ---------- Onglets principaux : Régie / Scores / Statistiques et records ---------- */
       .main-tabs { margin-top: 20px; display: flex; gap: 8px; }
       .main-tab {
         flex: 1 1 0; border: 1px solid var(--border); background: var(--surface); color: var(--text);
@@ -705,15 +705,19 @@
         <nav class="main-tabs" aria-label="Onglets de la régie">
           <button type="button" class="main-tab on" id="main-tab-regie" aria-pressed="true">Régie</button>
           <button type="button" class="main-tab" id="main-tab-scores" aria-pressed="false">Scores</button>
+          <button type="button" class="main-tab" id="main-tab-stats" aria-pressed="false">Statistiques et records</button>
         </nav>
 
         <section class="scores-box" id="scores-box" aria-label="Scores des parties" hidden>
           <p class="scores-intro">Quand une équipe termine, appuie sur le bouton « Arrêt » du chronomètre : le temps final arrive ici, avec le nombre d'indices envoyés pendant la partie, dans la liste du mode en cours. La Pause, elle, n'enregistre rien — elle sert juste à geler la partie en cas de souci, avant de la relancer. Le score le plus récent est en haut de chaque liste, et le record (le temps le plus court) est affiché en rouge.</p>
           <p class="scores-intro" style="margin-top:8px">En mode challenge (Équipe verte contre Équipe bleue) : appuyer sur « Arrêt » sur le chronomètre d'une équipe arrête aussi le chronomètre de l'autre équipe. L'équipe sur laquelle tu as appuyé sur « Arrêt » est notée <b>gagnante</b>, et l'autre équipe est notée <b>perdante</b>, chacune dans sa liste ci-dessous, avec son temps au moment de l'arrêt.</p>
-          <p class="scores-intro" style="margin-top:8px">Réussite = mission terminée avant 60:00. Un temps à 60:00 compte comme un échec. Le pourcentage et les rapports ci-dessous se calculent tout seuls à partir des parties enregistrées ici.</p>
           <p class="score-saved-note" id="score-saved-note" role="status" hidden></p>
-          <div class="scores-overview" id="scores-overview"></div>
           <div class="scores-grid" id="scores-grid"></div>
+        </section>
+
+        <section class="scores-box" id="stats-box" aria-label="Statistiques et records" hidden>
+          <p class="scores-intro">Réussite = mission terminée avant 60:00. Un temps à 60:00 compte comme un échec. Le pourcentage de réussite et les rapports des meilleurs scores ci-dessous se calculent tout seuls à partir des parties enregistrées dans l'onglet Scores.</p>
+          <div class="scores-overview" id="scores-overview"></div>
         </section>
 
         <section class="console-box" id="console-box" aria-label="Console du canal actif">
@@ -958,7 +962,7 @@
         var SCORES_KEY = "station-abandonnee-2:scores";
         var scoresData = { 3: [], 1: [], 2: [] };
         var scoresUpdatedAt = 0;
-        var regieTab = "regie"; // "regie" | "scores"
+        var regieTab = "regie"; // "regie" | "scores" | "stats"
         var confirmClearScoresFor = null;
         var lastScoreNote = "";
         function loadLocalScores() {
@@ -2377,8 +2381,9 @@
         }
         /* ================= Onglet Scores ================= */
         var scoresBox = $("scores-box"), scoresGrid = $("scores-grid"), scoreSavedNote = $("score-saved-note");
+        var statsBox = $("stats-box");
         var consoleBoxEl = $("console-box"), trameSectionEl = $("trame-section");
-        var mainTabRegie = $("main-tab-regie"), mainTabScores = $("main-tab-scores");
+        var mainTabRegie = $("main-tab-regie"), mainTabScores = $("main-tab-scores"), mainTabStats = $("main-tab-stats");
         function fmtScoreDate(at) {
           var d = new Date(at);
           var days = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
@@ -2563,17 +2568,22 @@
         function setRegieTab(which) {
           regieTab = which;
           var scoresOn = which === "scores";
+          var statsOn = which === "stats";
+          var awayFromRegie = scoresOn || statsOn;
           if (scoresBox) scoresBox.hidden = !scoresOn;
-          if (consoleBoxEl) consoleBoxEl.hidden = scoresOn;
-          if (trameSectionEl) trameSectionEl.hidden = scoresOn;
-          logZone.hidden = scoresOn || channels[active].log.length === 0;
-          if (mainTabRegie) { mainTabRegie.classList.toggle("on", !scoresOn); mainTabRegie.setAttribute("aria-pressed", scoresOn ? "false" : "true"); }
+          if (statsBox) statsBox.hidden = !statsOn;
+          if (consoleBoxEl) consoleBoxEl.hidden = awayFromRegie;
+          if (trameSectionEl) trameSectionEl.hidden = awayFromRegie;
+          logZone.hidden = awayFromRegie || channels[active].log.length === 0;
+          if (mainTabRegie) { mainTabRegie.classList.toggle("on", !awayFromRegie); mainTabRegie.setAttribute("aria-pressed", awayFromRegie ? "false" : "true"); }
           if (mainTabScores) { mainTabScores.classList.toggle("on", scoresOn); mainTabScores.setAttribute("aria-pressed", scoresOn ? "true" : "false"); }
-          if (scoresOn) renderScores();
+          if (mainTabStats) { mainTabStats.classList.toggle("on", statsOn); mainTabStats.setAttribute("aria-pressed", statsOn ? "true" : "false"); }
+          if (scoresOn || statsOn) renderScores();
           else renderAll();
         }
         if (mainTabRegie) mainTabRegie.addEventListener("click", function () { setRegieTab("regie"); });
         if (mainTabScores) mainTabScores.addEventListener("click", function () { setRegieTab("scores"); });
+        if (mainTabStats) mainTabStats.addEventListener("click", function () { setRegieTab("stats"); });
         if (scoresGrid) scoresGrid.addEventListener("click", function (e) {
           var del = e.target.closest("[data-del-score]");
           if (del) {
@@ -2658,7 +2668,7 @@
           });
         }
         function renderAll() {
-          if (view.kind === "regie" && regieTab === "scores") {
+          if (view.kind === "regie" && (regieTab === "scores" || regieTab === "stats")) {
             renderGlance(false);
             renderScores();
             renderSound();
