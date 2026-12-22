@@ -452,30 +452,31 @@
       /* Texte des indices sur l'écran joueurs : toujours en LETTRES CAPITALES
          et bien gros pour être lu de loin. La taille de départ dépend de la
          longueur de l'indice (classes posées par le script : short, mid,
-         long, xlong), puis le script la réduit encore si besoin pour que
-         l'indice entier tienne toujours dans le cadre, sans être coupé. */
+         long, xlong), puis le script pousse la police à la plus grande
+         taille qui tienne encore en entier dans le cadre — jamais coupée —
+         pour utiliser au mieux toute la place du panneau. */
       .hint-panel .panel-text {
         margin: 0; font-family: var(--font-signage); font-weight: 800; line-height: 1.22;
         color: var(--text); text-transform: uppercase; letter-spacing: .01em;
-        overflow-wrap: break-word; font-size: 1.95rem;
+        overflow-wrap: break-word; font-size: 2.35rem;
       }
-      .hint-panel .panel-text.short { font-size: 2.2rem; }
-      .hint-panel .panel-text.mid { font-size: 1.7rem; }
-      .hint-panel .panel-text.long { font-size: 1.45rem; }
-      .hint-panel .panel-text.xlong { font-size: 1.25rem; }
+      .hint-panel .panel-text.short { font-size: 2.7rem; }
+      .hint-panel .panel-text.mid { font-size: 2.05rem; }
+      .hint-panel .panel-text.long { font-size: 1.75rem; }
+      .hint-panel .panel-text.xlong { font-size: 1.5rem; }
       @media (min-width: 640px) {
-        .hint-panel .panel-text { font-size: 3rem; }
-        .hint-panel .panel-text.short { font-size: 3.4rem; }
-        .hint-panel .panel-text.mid { font-size: 2.55rem; }
-        .hint-panel .panel-text.long { font-size: 2.15rem; }
-        .hint-panel .panel-text.xlong { font-size: 1.8rem; }
+        .hint-panel .panel-text { font-size: 3.6rem; }
+        .hint-panel .panel-text.short { font-size: 4.1rem; }
+        .hint-panel .panel-text.mid { font-size: 3.05rem; }
+        .hint-panel .panel-text.long { font-size: 2.6rem; }
+        .hint-panel .panel-text.xlong { font-size: 2.15rem; }
       }
       @media (min-width: 1024px) {
-        .hint-panel .panel-text { font-size: 3.6rem; }
-        .hint-panel .panel-text.short { font-size: 4.2rem; }
-        .hint-panel .panel-text.mid { font-size: 3rem; }
-        .hint-panel .panel-text.long { font-size: 2.55rem; }
-        .hint-panel .panel-text.xlong { font-size: 2.1rem; }
+        .hint-panel .panel-text { font-size: 4.35rem; }
+        .hint-panel .panel-text.short { font-size: 5.05rem; }
+        .hint-panel .panel-text.mid { font-size: 3.6rem; }
+        .hint-panel .panel-text.long { font-size: 3.05rem; }
+        .hint-panel .panel-text.xlong { font-size: 2.5rem; }
       }
       .player-idle {
         align-self: center; margin: 0; text-align: center;
@@ -2669,31 +2670,54 @@
         var playerCap = $("player-cap"), playerClock = $("player-clock"), playerBarFill = $("player-bar-fill");
         var touchPrompt = $("touch-prompt"), playerFill = $("player-fill");
         var warnBanner = $("warn-banner"), warnBannerText = $("warn-banner-text");
-        var announcedSeq = null, pendingChime = null, soundReady = false, playerChannelShown = null;
+        var announcedSeq = null, pendingChime = null, soundReady = false, playerChannelShown = null, lastWarnLevel = 0;
 
         function playerIdleText(ch, finished) {
           if (finished) return "LE DERNIER MÉTRO EST PARTI…";
           if (ch.status === "idle") return "EN ATTENTE DU DÉPART…";
           return "RESTEZ ATTENTIFS…";
         }
-        /* Ajustement de la taille du texte d'un panneau joueurs : si le
-           contenu dépasse la hauteur du cadre, la police des textes donnés
-           est réduite par petits pas jusqu'à ce que tout tienne en entier
-           dans le cadre (jamais coupé, jamais de défilement nécessaire). */
-        function fitPanelText(panel, textEls) {
+        /* Plafond de la police de l'indice sur l'écran joueurs : volontairement
+           très haut, c'est la taille du cadre qui décide de la limite réelle. */
+        var HINT_MAX_FONT_PX = 400;
+        /* Ajustement de la taille du texte d'un panneau joueurs : la police
+           est poussée à la PLUS GRANDE taille qui tienne encore en entier
+           dans le cadre (recherche par dichotomie sur un facteur appliqué
+           aux tailles de départ), pour utiliser au mieux toute la place du
+           panneau. Sans plafond (maxPx absent : panneaux de fin de partie),
+           la taille de départ n'est jamais dépassée, elle est seulement
+           réduite si le contenu déborde. Le texte n'est jamais coupé :
+           dès qu'il dépasse en hauteur ou en largeur, la taille baisse. */
+        function fitPanelText(panel, textEls, maxPx) {
           if (!panel || !textEls || !textEls.length) return;
-          var guard = 0;
-          while (panel.scrollHeight > panel.clientHeight + 1 && guard < 40) {
-            var shrunk = false;
-            for (var i = 0; i < textEls.length; i++) {
-              var el = textEls[i];
-              if (!el) continue;
-              var cur = parseFloat(window.getComputedStyle(el).fontSize);
-              if (cur > 13) { el.style.fontSize = Math.max(13, cur * 0.93) + "px"; shrunk = true; }
-            }
-            if (!shrunk) break;
-            guard++;
+          var els = [], bases = [], i, el;
+          for (i = 0; i < textEls.length; i++) {
+            el = textEls[i];
+            if (!el) continue;
+            el.style.fontSize = "";
+            els.push(el);
+            bases.push(parseFloat(window.getComputedStyle(el).fontSize) || 16);
           }
+          if (!els.length) return;
+          function apply(f) {
+            for (var j = 0; j < els.length; j++) {
+              els[j].style.fontSize = Math.max(13, Math.round(bases[j] * f * 10) / 10) + "px";
+            }
+          }
+          function fits() {
+            return panel.scrollHeight <= panel.clientHeight + 1 && panel.scrollWidth <= panel.clientWidth + 1;
+          }
+          var minBase = Math.min.apply(null, bases);
+          var hi = maxPx ? Math.max(1, maxPx / minBase) : 1;
+          apply(hi);
+          if (fits()) return;
+          var lo = 0.05, best = lo;
+          for (var k = 0; k < 24; k++) {
+            var mid = (lo + hi) / 2;
+            apply(mid);
+            if (fits()) { best = mid; lo = mid; } else { hi = mid; }
+          }
+          apply(best);
         }
         /* Garde anti-récursion : renderPlayer termine par tickPlayer, qui
            rappelle renderPlayer quand aucun indice n'est affiché — sans cette
@@ -2754,16 +2778,17 @@
                 + '<p class="defeat-text">Malheureusement, vous avez échoué. Vos adversaires ont gagné.</p></div>';
               fitPanelText(playerFill.querySelector(".defeat-panel"), [playerFill.querySelector(".defeat-text")]);
             } else if (ch.currentText) {
-              /* Taille de départ selon la longueur de l'indice : très gros
-                 pour un indice court, un peu moins gros quand il s'allonge,
-                 pour qu'il tienne toujours en entier dans le cadre. */
+              /* Taille de départ selon la longueur de l'indice, puis
+                 fitPanelText pousse la police au maximum qui tient en
+                 entier dans le cadre (et la réduit si ça ne rentrerait
+                 pas) : chaque indice utilise au mieux toute la place. */
               var hintLen = ch.currentText.length;
               var sizeClass = hintLen > 200 ? "xlong" : hintLen > 140 ? "long" : hintLen > 90 ? "mid" : hintLen > 50 ? "" : "short";
               playerFill.innerHTML = '<div class="hint-panel"><p class="panel-cap">'
                 + '<svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>'
                 + " INFORMATION CANDIDATS</p>"
                 + '<p class="panel-text ' + sizeClass + '">' + esc(ch.currentText) + "</p></div>";
-              fitPanelText(playerFill.querySelector(".hint-panel"), [playerFill.querySelector(".panel-text")]);
+              fitPanelText(playerFill.querySelector(".hint-panel"), [playerFill.querySelector(".panel-text")], HINT_MAX_FONT_PX);
             } else {
               playerFill.innerHTML = '<p class="player-idle">' + esc(playerIdleText(ch, finished)) + "</p>";
             }
@@ -2795,6 +2820,14 @@
               ? "PLUS QUE 5 MINUTES — L'UNITÉ D'ÉLITE N'ATTEND PAS !"
               : "PLUS QUE 10 MINUTES !";
             warnBanner.classList.toggle("level5", warnLevel === 2);
+          }
+          /* Le bandeau d'alerte change la hauteur laissée au cadre de
+             l'indice : quand il apparaît ou disparaît, on recalcule la
+             taille maximale du texte pour le cadre du moment. */
+          if (warnLevel !== lastWarnLevel) {
+            lastWarnLevel = warnLevel;
+            var hp = playerFill.querySelector(".hint-panel");
+            if (hp) fitPanelText(hp, [hp.querySelector(".panel-text")], HINT_MAX_FONT_PX);
           }
           playerCap.textContent = finished ? "MISSION TERMINÉE" : victory ? "MISSION RÉUSSIE" : defeat ? "MISSION TERMINÉE" : "TEMPS RESTANT";
           playerClock.textContent = fmtClock(remaining);
