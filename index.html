@@ -1660,7 +1660,7 @@
             + '<p class="spot-label">' + (up.due ? "INDICE À ENVOYER MAINTENANT — REPÈRE " : "PROCHAIN INDICE — REPÈRE ") + esc(up.hint.label.toUpperCase()) + "</p>"
             + '<p class="spot-text">' + esc(up.hint.text) + "</p>"
             + '<p class="spot-countdown' + (soon ? " due" : "") + '" id="spot-countdown">' + ICON_CLOCK + '<span id="spot-countdown-text">' + esc(spotCountdownText(ch, up, el)) + "</span></p>"
-            + '<button type="button" class="btn-big-send" id="btn-big-send" style="background:' + (soon ? "#ef4444" : col) + '">' + ICON_SEND.replace('class="icon sm"', 'class="icon"') + " Indice envoyé</button>"
+            + '<button type="button" class="btn-big-send" id="btn-big-send" style="background:' + (soon ? "#ef4444" : col) + '">' + ICON_SEND.replace('class="icon sm"', 'class="icon"') + " Envoyer l'indice</button>"
             + '<p class="spot-help">' + (team.color ? "Envoie cet indice sur l'écran de " + esc(team.name) + " et le marque comme envoyé." : "Envoie cet indice sur l'écran joueurs et le marque comme envoyé.") + "</p>"
             + "</div>";
           $("btn-big-send").addEventListener("click", function () { sendHint(active, up.hint.id, true); });
