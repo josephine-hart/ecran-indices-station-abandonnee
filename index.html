@@ -1004,6 +1004,12 @@
         var SCORES_KEY = "station-abandonnee-2:scores";
         var scoresData = { 3: [], 1: [], 2: [] };
         var scoresUpdatedAt = 0;
+        /* Suppressions partagées : id d'entrée -> horodatage. La liste des
+           scores est FUSIONNÉE entre appareils (jamais remplacée), donc une
+           suppression ne peut pas se contenter de retirer l'entrée de la
+           copie locale : elle laisse une « pierre tombale » synchronisée,
+           sinon l'entrée supprimée reviendrait à la fusion suivante. */
+        var scoresDeleted = {};
         var regieTab = "regie"; // "regie" | "scores" | "stats"
         var confirmClearScoresFor = null;
         var playedChoice = null; // null | "add" | "remove" : étape « gagnante ou perdante » des boutons + / − des statistiques
@@ -1018,12 +1024,13 @@
                 if (Array.isArray(p.data[t.channel])) scoresData[t.channel] = p.data[t.channel];
               });
               scoresUpdatedAt = typeof p.updatedAt === "number" ? p.updatedAt : 0;
+              if (p.deleted && typeof p.deleted === "object") scoresDeleted = p.deleted;
             }
           } catch (e) { /* stockage indisponible : les scores restent en mémoire */ }
         }
         function saveLocalScores() {
           try {
-            window.localStorage.setItem(SCORES_KEY, JSON.stringify({ updatedAt: scoresUpdatedAt, data: scoresData }));
+            window.localStorage.setItem(SCORES_KEY, JSON.stringify({ updatedAt: scoresUpdatedAt, data: scoresData, deleted: scoresDeleted }));
           } catch (e) { /* best-effort */ }
         }
         loadLocalScores();
@@ -1096,7 +1103,16 @@
             seededAt: Date.now(),
             baseIds: baseIds
           };
-          statsBaseUpdatedAt = Date.now();
+          /* updatedAt volontairement à 0 : cette base locale n'est qu'un
+             provisoire en attendant la base PARTAGÉE de Firebase. Avec un
+             horodatage « maintenant », chaque appareil gardait sa propre
+             base recréée chez lui et ignorait celle des autres régies —
+             les parties enregistrées ailleurs n'étaient alors pas
+             comptées de la même façon partout. Dès qu'une base partagée
+             arrive, elle remplace ce provisoire (voir applyRemoteStatsBase) ;
+             si aucune n'existe, elle est publiée après la connexion
+             (voir initFirebase) avec un vrai horodatage. */
+          statsBaseUpdatedAt = 0;
           saveLocalStatsBase();
           publishStatsBase();
         }
@@ -1196,6 +1212,7 @@
         var firebaseGeneralRef = null;
         var firebaseStatsRef = null;
         var firebaseSetFn = null;
+        var firebaseUpdateFn = null;
         var firebaseReady = false;
         var remoteCache = {};        // channel -> dernier état reçu
         var remoteSeen = {};         // channel -> true après le 1er état reçu (pas de ding à l'ouverture)
@@ -1231,24 +1248,110 @@
         function publishAllChannels() {
           TEAMS.forEach(function (t) { publishChannel(t.channel); });
         }
+        /* Forme « un score » dans le nœud partagé « entries » : chaque score
+           y vit sous son propre identifiant, pour pouvoir être ajouté ou
+           mis à jour SANS toucher aux scores des autres appareils. */
+        function scoreEntryRecord(channel, e) {
+          var r = { channel: channel, runId: e.runId, ms: e.ms, hints: e.hints || 0, at: e.at || 0 };
+          if (e.outcome) r.outcome = e.outcome;
+          return r;
+        }
+        function scoresEntriesMap() {
+          var map = {};
+          TEAMS.forEach(function (t) {
+            (scoresData[t.channel] || []).forEach(function (e) { if (e && e.id) map[e.id] = scoreEntryRecord(t.channel, e); });
+          });
+          return map;
+        }
+        /* Publication des scores : FUSION, jamais remplacement.
+           Avant, on réécrivait tout le nœud Firebase avec la copie locale
+           de l'appareil (set) : si cet appareil n'avait pas encore reçu le
+           score enregistré la veille depuis une autre régie, son Arrêt
+           effaçait ce score de la liste partagée, partout. Désormais on
+           n'écrit que les entrées une par une (update) : ajouter un score
+           ne peut plus en supprimer un autre, quel que soit l'appareil. */
         function publishScores() {
-          if (!firebaseReady || !firebaseSetFn || !firebaseScoresRef) return;
+          if (!firebaseReady || !firebaseScoresRef) return;
           if (view.kind === "joueurs") return; // un écran joueurs ne publie jamais
           try {
-            var p = firebaseSetFn(firebaseScoresRef, { updatedAt: scoresUpdatedAt, data: scoresData });
-            if (p && p.catch) p.catch(function () { /* hors ligne : le local continue */ });
+            if (firebaseUpdateFn) {
+              var updates = {};
+              TEAMS.forEach(function (t) {
+                (scoresData[t.channel] || []).forEach(function (e) {
+                  if (e && e.id && !scoresDeleted[e.id]) updates["entries/" + e.id] = scoreEntryRecord(t.channel, e);
+                });
+              });
+              Object.keys(scoresDeleted).forEach(function (id) {
+                updates["deleted/" + id] = scoresDeleted[id];
+                updates["entries/" + id] = null; // suppression de l'entrée partagée, sans toucher aux autres
+              });
+              updates["updatedAt"] = scoresUpdatedAt;
+              updates["data"] = scoresData; // miroir ancien format, pour les appareils pas encore rechargés
+              var p = firebaseUpdateFn(firebaseScoresRef, updates);
+              if (p && p.catch) p.catch(function () { /* hors ligne : le local continue */ });
+            } else if (firebaseSetFn) {
+              var p2 = firebaseSetFn(firebaseScoresRef, { updatedAt: scoresUpdatedAt, data: scoresData, entries: scoresEntriesMap(), deleted: scoresDeleted });
+              if (p2 && p2.catch) p2.catch(function () { /* hors ligne : le local continue */ });
+            }
           } catch (e) { /* repli local */ }
         }
+        /* Réception des scores : FUSION par identifiant d'entrée.
+           On ajoute ce qui manque et on met à jour ce qui a changé, mais on
+           ne retire JAMAIS une entrée locale sous prétexte qu'elle n'est
+           pas dans la copie reçue (elle peut venir d'un Arrêt fait ici
+           avant la connexion, ou d'un autre appareil pas encore
+           synchronisé). Seules les suppressions explicites (pierres
+           tombales « deleted ») retirent une entrée. Aucun rejet basé sur
+           les horloges des appareils : avant, une copie distante jugée
+           « plus ancienne » que l'horodatage local était ignorée, ce qui
+           laissait chaque régie avec une liste différente. */
         function applyRemoteScores(data) {
-          if (!data || typeof data !== "object" || !data.data) return;
-          var upd = typeof data.updatedAt === "number" ? data.updatedAt : 0;
-          if (upd && scoresUpdatedAt && upd <= scoresUpdatedAt) return;
-          TEAMS.forEach(function (t) {
-            if (Array.isArray(data.data[t.channel])) {
-              scoresData[t.channel] = data.data[t.channel].slice().sort(function (a, b) { return b.at - a.at; });
+          if (!data || typeof data !== "object") return;
+          if (data.deleted && typeof data.deleted === "object") {
+            Object.keys(data.deleted).forEach(function (id) {
+              var ts = typeof data.deleted[id] === "number" ? data.deleted[id] : Date.now();
+              if (!scoresDeleted[id] || ts > scoresDeleted[id]) scoresDeleted[id] = ts;
+            });
+          }
+          var remoteEntries = [];
+          if (data.entries && typeof data.entries === "object") {
+            Object.keys(data.entries).forEach(function (id) {
+              var r = data.entries[id];
+              if (r && typeof r.channel === "number") remoteEntries.push({ id: id, channel: r.channel, entry: r });
+            });
+          }
+          /* Ancien format (listes par mode) : les scores déjà partagés par
+             la version précédente de l'outil sont repris de la même façon. */
+          if (data.data && typeof data.data === "object") {
+            TEAMS.forEach(function (t) {
+              if (Array.isArray(data.data[t.channel])) {
+                data.data[t.channel].forEach(function (e) { if (e && e.id) remoteEntries.push({ id: e.id, channel: t.channel, entry: e }); });
+              }
+            });
+          }
+          remoteEntries.forEach(function (r) {
+            if (scoresDeleted[r.id]) return;
+            var list = scoresData[r.channel];
+            if (!list) return;
+            var found = null;
+            list.forEach(function (e) { if (e.id === r.id) found = e; });
+            if (!found) {
+              var ne = { id: r.id, runId: r.entry.runId, ms: r.entry.ms, hints: r.entry.hints || 0, at: r.entry.at || 0 };
+              if (r.entry.outcome) ne.outcome = r.entry.outcome;
+              list.push(ne);
+            } else if (typeof r.entry.at === "number" && r.entry.at > (found.at || 0)) {
+              found.ms = r.entry.ms;
+              found.hints = r.entry.hints || 0;
+              found.at = r.entry.at;
+              if (r.entry.outcome) found.outcome = r.entry.outcome;
             }
           });
-          if (upd) scoresUpdatedAt = upd;
+          TEAMS.forEach(function (t) {
+            scoresData[t.channel] = (scoresData[t.channel] || []).filter(function (e) { return !scoresDeleted[e.id]; });
+            scoresData[t.channel].sort(function (a, b) { return b.at - a.at; });
+          });
+          var upd = typeof data.updatedAt === "number" ? data.updatedAt : 0;
+          if (upd > scoresUpdatedAt) scoresUpdatedAt = upd;
           saveLocalScores();
           if (typeof renderScores === "function") renderScores();
         }
@@ -1273,13 +1376,27 @@
           if (typeof data.played !== "number" || typeof data.wins !== "number" || typeof data.recordMs !== "number") return;
           statsRemoteHasBase = true; // une base partagée existe : ne pas l'écraser par la base locale
           var upd = typeof data.updatedAt === "number" ? data.updatedAt : 0;
-          if (upd && statsBaseUpdatedAt && upd <= statsBaseUpdatedAt) return;
+          var remoteSeededAt = typeof data.seededAt === "number" ? data.seededAt : 0;
+          var remoteIds = (data.baseIds && typeof data.baseIds === "object") ? data.baseIds : {};
+          /* Si la base locale a été recréée APRÈS la base partagée (cas
+             d'un appareil qui ouvrait l'outil pour la première fois et a
+             semé sa propre base chez lui), c'est la base partagée — la
+             plus ancienne — qui fait foi : sinon cet appareil excluait du
+             compteur les parties déjà comprises dans SA base, et le nombre
+             de parties jouées différait d'une régie à l'autre. Les
+             identifiants déjà comptés des deux bases sont fusionnés, pour
+             ne jamais compter une partie deux fois. */
+          var localIsReseed = !!(statsBase && remoteSeededAt && statsBase.seededAt && remoteSeededAt < statsBase.seededAt);
+          if (!localIsReseed && upd && statsBaseUpdatedAt && upd <= statsBaseUpdatedAt) return;
+          var mergedIds = {};
+          if (statsBase && statsBase.baseIds) Object.keys(statsBase.baseIds).forEach(function (k) { mergedIds[k] = true; });
+          Object.keys(remoteIds).forEach(function (k) { mergedIds[k] = true; });
           statsBase = {
             played: data.played,
             wins: data.wins,
             recordMs: data.recordMs,
-            seededAt: typeof data.seededAt === "number" ? data.seededAt : 0,
-            baseIds: (data.baseIds && typeof data.baseIds === "object") ? data.baseIds : {}
+            seededAt: remoteSeededAt,
+            baseIds: mergedIds
           };
           if (upd) statsBaseUpdatedAt = upd;
           saveLocalStatsBase();
@@ -1364,6 +1481,7 @@
                 var app = appMod.initializeApp(FIREBASE_CONFIG);
                 firebaseDb = dbMod.getDatabase(app);
                 firebaseSetFn = dbMod.set;
+                firebaseUpdateFn = dbMod.update;
                 TEAMS.forEach(function (t) {
                   firebaseRefs[t.channel] = dbMod.ref(firebaseDb, FIREBASE_ROOT + "/canaux/" + t.channel);
                 });
@@ -1383,7 +1501,13 @@
                    autres régies. On attend un court instant la réponse
                    de Firebase pour ne pas écraser une base déjà partagée. */
                 window.setTimeout(function () {
-                  if (!statsRemoteHasBase && view.kind !== "joueurs") publishStatsBase();
+                  if (!statsRemoteHasBase && view.kind !== "joueurs") {
+                    /* Aucune base partagée n'existe encore : la base locale
+                       devient la référence commune, avec un vrai horodatage. */
+                    statsBaseUpdatedAt = Date.now();
+                    saveLocalStatsBase();
+                    publishStatsBase();
+                  }
                 }, 2000);
                 dbMod.onValue(firebaseGeneralRef, function (snapshot) {
                   try { applyRemoteGeneralHints(snapshot.val()); } catch (e) { /* ignore */ }
@@ -1403,6 +1527,15 @@
                     return c.status !== "idle" || !!c.currentText || Object.keys(c.sentIds || {}).length > 0 || Object.keys(c.skippedIds || {}).length > 0;
                   });
                   if (hasLocalState) publishAllChannels();
+                  /* Republie aussi les scores locaux : la publication est
+                     une fusion entrée par entrée, donc sans risque pour les
+                     scores des autres appareils. Un score enregistré avant
+                     que la connexion soit prête (ou pendant un hors-ligne)
+                     rejoint ainsi la liste partagée au lieu de rester
+                     seulement sur cet appareil — et le compteur de parties
+                     des statistiques suit, puisqu'il se calcule sur la
+                     même liste fusionnée. */
+                  publishScores();
                 }
                 // Pas de publication automatique à la connexion : un rechargement
                 // de la régie ne doit pas effacer une partie déjà en cours côté joueurs.
@@ -1883,7 +2016,13 @@
           if (ch.status === "running") return;
           if (ch.result || ch.victory || ch.defeat) return; // partie déjà terminée par « Arrêt » : on ne la relance pas avant une remise à zéro
           if (elapsedMs(ch) >= TOTAL_MS) { ch.accumulated = 0; }
-          if (ch.status === "idle") { ch.runId += 1; ch.result = null; ch.victory = false; ch.defeat = false; }
+          /* runId = horodatage du départ : unique sur TOUS les appareils.
+             Un simple compteur (+1) repartait de zéro sur chaque régie :
+             la partie d'un appareil pouvait alors porter le même runId
+             qu'une partie d'un autre appareil, et l'enregistrement du
+             score (dédupliqué par runId) écrasait le score précédent au
+             lieu d'ajouter le nouveau à la liste. */
+          if (ch.status === "idle") { ch.runId = now; ch.result = null; ch.victory = false; ch.defeat = false; }
           ch.startedAt = now;
           ch.status = "running";
           publishChannel(channel);
@@ -2867,6 +3006,7 @@
             var parts = del.getAttribute("data-del-score").split(":");
             var chNum = parseInt(parts[0], 10);
             var entryId = parts.slice(1).join(":");
+            scoresDeleted[entryId] = Date.now(); // pierre tombale partagée : la fusion ne fera pas revenir ce score
             scoresData[chNum] = (scoresData[chNum] || []).filter(function (en) { return en.id !== entryId; });
             scoresUpdatedAt = Date.now();
             saveLocalScores();
@@ -2878,6 +3018,7 @@
           if (clr) {
             var cNum = parseInt(clr.getAttribute("data-clear-scores"), 10);
             if (confirmClearScoresFor === cNum) {
+              (scoresData[cNum] || []).forEach(function (en) { if (en && en.id) scoresDeleted[en.id] = Date.now(); });
               scoresData[cNum] = [];
               confirmClearScoresFor = null;
               scoresUpdatedAt = Date.now();
