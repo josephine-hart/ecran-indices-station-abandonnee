@@ -226,6 +226,10 @@
         border: 1px solid var(--accent); background: transparent; color: var(--accent);
         border-radius: 999px; padding: 9px 18px; font-size: .95rem; font-weight: 800; min-height: 44px;
       }
+      .btn-played-delta.win { border-color: var(--team-green); color: var(--team-green); }
+      .btn-played-delta.lose { border-color: var(--border); color: var(--dim); }
+      .btn-played-delta.cancel { border-color: var(--border); color: var(--dim); font-weight: 600; }
+      .played-choice-q { margin: 14px 0 0; font-size: 1rem; font-weight: 700; }
 
       /* ---------- Bouton « Effacer l'écran » mis en avant, juste sous Démarrer / Réinitialiser ---------- */
       .clear-slot { margin-top: 10px; }
@@ -1002,6 +1006,7 @@
         var scoresUpdatedAt = 0;
         var regieTab = "regie"; // "regie" | "scores" | "stats"
         var confirmClearScoresFor = null;
+        var playedChoice = null; // null | "add" | "remove" : étape « gagnante ou perdante » des boutons + / − des statistiques
         var lastScoreNote = "";
         function loadLocalScores() {
           try {
@@ -2677,11 +2682,27 @@
           html += '<div class="played-card" aria-label="Nombre de parties jouées">';
           html += '<p class="success-label">LA SALLE A ÉTÉ JOUÉE</p>';
           html += '<p class="played-num">' + globalStats.total + ' fois</p>';
-          html += '<p class="played-help">Ce nombre compte toutes les parties de la salle, y compris celles d\'avant cet outil. Il augmente tout seul de 1 à chaque nouvelle partie enregistrée. Si le compte n\'est pas le bon, corrige-le à la main :</p>';
-          html += '<div class="played-btns">'
-            + '<button type="button" class="btn-played-delta" data-played-delta="-1">− Retirer 1 partie</button>'
-            + '<button type="button" class="btn-played-delta" data-played-delta="1">+ Ajouter 1 partie</button>'
-            + '</div>';
+          html += '<p class="played-help">Ce nombre compte toutes les parties de la salle, y compris celles d\'avant cet outil. Il augmente tout seul de 1 à chaque nouvelle partie enregistrée. Si le compte n\'est pas le bon, corrige-le à la main : en ajoutant ou en retirant une partie, tu diras si elle était gagnante ou perdante, pour que le pourcentage de réussite reste juste.</p>';
+          if (playedChoice === "add") {
+            html += '<p class="played-choice-q">Cette partie à ajouter, elle était…</p>';
+            html += '<div class="played-btns">'
+              + '<button type="button" class="btn-played-delta win" data-played-result="win">Gagnante</button>'
+              + '<button type="button" class="btn-played-delta lose" data-played-result="lose">Perdante</button>'
+              + '<button type="button" class="btn-played-delta cancel" data-played-cancel="1">Annuler</button>'
+              + '</div>';
+          } else if (playedChoice === "remove") {
+            html += '<p class="played-choice-q">Quelle partie retirer ?</p>';
+            html += '<div class="played-btns">'
+              + '<button type="button" class="btn-played-delta win" data-played-result="win">Une gagnante</button>'
+              + '<button type="button" class="btn-played-delta lose" data-played-result="lose">Une perdante</button>'
+              + '<button type="button" class="btn-played-delta cancel" data-played-cancel="1">Annuler</button>'
+              + '</div>';
+          } else {
+            html += '<div class="played-btns">'
+              + '<button type="button" class="btn-played-delta" data-played-action="remove">− Retirer 1 partie</button>'
+              + '<button type="button" class="btn-played-delta" data-played-action="add">+ Ajouter 1 partie</button>'
+              + '</div>';
+          }
           html += '</div>';
 
           /* --- Rapports des meilleurs scores --- */
@@ -2870,17 +2891,38 @@
         });
 
         /* Correction manuelle du nombre de parties jouées (boutons + / −
-           de l'onglet « Statistiques et records ») : la correction
-           modifie la base de référence et devient la nouvelle base,
-           conservée et synchronisée comme le reste. */
+           de l'onglet « Statistiques et records ») : en deux temps.
+           D'abord le choix d'ajouter ou de retirer, puis on demande si
+           la partie était gagnante ou perdante, pour ajuster aussi le
+           nombre de missions réussies et garder un pourcentage de
+           réussite juste. La correction modifie la base de référence
+           et devient la nouvelle base, conservée et synchronisée
+           comme le reste. */
         var scoresOverviewEl = $("scores-overview");
         if (scoresOverviewEl) scoresOverviewEl.addEventListener("click", function (e) {
-          var b = e.target.closest("[data-played-delta]");
-          if (!b || !statsBase) return;
-          var delta = parseInt(b.getAttribute("data-played-delta"), 10);
-          if (!delta) return;
-          statsBase.played = Math.max(0, statsBase.played + delta);
-          if (statsBase.wins > statsBase.played) statsBase.wins = statsBase.played;
+          var act = e.target.closest("[data-played-action]");
+          if (act) {
+            playedChoice = act.getAttribute("data-played-action") === "add" ? "add" : "remove";
+            renderScores();
+            return;
+          }
+          if (e.target.closest("[data-played-cancel]")) {
+            playedChoice = null;
+            renderScores();
+            return;
+          }
+          var res = e.target.closest("[data-played-result]");
+          if (!res || !statsBase || !playedChoice) return;
+          var isWin = res.getAttribute("data-played-result") === "win";
+          if (playedChoice === "add") {
+            statsBase.played += 1;
+            if (isWin) statsBase.wins += 1;
+          } else if (statsBase.played > 0) {
+            statsBase.played -= 1;
+            if (isWin) statsBase.wins = Math.max(0, statsBase.wins - 1);
+            if (statsBase.wins > statsBase.played) statsBase.wins = statsBase.played;
+          }
+          playedChoice = null;
           statsBaseUpdatedAt = Date.now();
           saveLocalStatsBase();
           publishStatsBase();
